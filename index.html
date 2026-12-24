@@ -3815,7 +3815,7 @@ const DH = CHALLENGE && passW.route ? (() => {
   const finish = bi * LEN / N - 40, summit = stages[2] ? stages[2].at : finish * 0.45, MU = 0.85 * 9.81, TAR = 3, EDGE = 5.6, BRAKE = 7;
   const fromTop = new URLSearchParams(location.search).get('from') === 'top';
   let best = {}; try { best = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-  const S = { lat: 0, psi: 0, u: 0, ku: 0, keyL: 0, keyR: 0, brakeKey: 0, brakeMouse: 0, brakeTouch: 0, mouse: null, touchL: 0, touchR: 0, brake: 0, c: 0,
+  const S = { lat: 0, psi: 0, u: 0, ku: 0, keyL: 0, keyR: 0, brakeKey: 0, brakeMouse: 0, brakeTouch: 0, mouse: null, touchL: 0, touchR: 0, brake: 0, c: 0, phone: 0, brakePhone: 0, phoneAt: -1e9,
     crash: 0, crashes: 0, why: '', phase: 'climb', clock: 0, tTop: null, tDown: null, vmax: 0, grip: 0, roll: 0, done: false, hint: 9 };
   // how sharply the road bends, every 2 m, and the fastest you could take it (for the warnings)
   const KS = 2, KN = Math.ceil(finish / KS) + 80, kap = new Float32Array(KN);
@@ -3837,6 +3837,7 @@ const DH = CHALLENGE && passW.route ? (() => {
   const key = (e, down) => { if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || '')) return false; const k = keyOf(e); if (!k) return false;
     if (k === 'L') S.keyL = down ? 1 : 0; else if (k === 'R') S.keyR = down ? 1 : 0; else S.brakeKey = down ? 1 : 0; if (k !== 'B') S.mouse = null; if (e.key === ' ') e.preventDefault(); return true; };
   addEventListener('keyup', e => key(e, false)); addEventListener('blur', () => { S.keyL = S.keyR = S.brakeKey = S.brakeMouse = S.touchL = S.touchR = 0; });
+  const phoneOn = () => performance.now() - S.phoneAt < 1500;      // the phone remote: steering by tilt, a thumb on its screen to brake
   const cv = $('c'); let mx0 = null;
   cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; if (mx0 === null) mx0 = e.clientX; if (S.mouse === null && Math.abs(e.clientX - mx0) < 30) return; mx0 = e.clientX;
     const x = (e.clientX - innerWidth / 2) / (innerWidth * 0.3); S.mouse = Math.max(-1, Math.min(1, Math.abs(x) < 0.03 ? 0 : x)); });
@@ -3870,6 +3871,8 @@ const DH = CHALLENGE && passW.route ? (() => {
     c.querySelector('#dh-close').onclick = () => c.remove(); };
   const A = mkPose(), dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   return { finish, summit, S, best, key, kapAt,
+    // from the phone: how far it is tilted (-1 left to 1 right) and whether a thumb is on it. Silence for a second and a half lets go of both.
+    phone(x, b) { const first = !phoneOn(); S.phone = Math.max(-1, Math.min(1, x)); S.brakePhone = b ? 1 : 0; S.phoneAt = performance.now(); if (first) S.hint = 6; return first; },
     // speed on this road: all of the hill both ways (no feathered brakes on the descents), the rider's own brakes, and grass if you are on it
     speed(v, climb, dt) {
       if (S.crash > 0 || S.done) return S.done ? Math.max(0, v - 4 * dt) : 0;
@@ -3885,11 +3888,12 @@ const DH = CHALLENGE && passW.route ? (() => {
       if (!S.done && st.s >= finish) arrive();
       if (S.done) { st.s = Math.min(st.s, finish + 30); }
       // the controls: keys ease in and out, the mouse and a finger are direct; the brake comes on quickly
-      const keys = S.keyR - S.keyL || S.touchR - S.touchL;
+      const keys = S.keyR - S.keyL || S.touchR - S.touchL, ph = phoneOn();
+      if (!ph) S.phone = S.brakePhone = 0;
       S.ku += ((keys) - S.ku) * Math.min(1, dt * (keys ? 3.2 : 6));
-      const want = S.mouse !== null && !keys ? S.mouse : S.ku;
+      const want = keys ? S.ku : ph ? S.phone : S.mouse !== null ? S.mouse : S.ku;
       S.u += (want - S.u) * Math.min(1, dt * 14);
-      const bw = Math.max(S.brakeKey, S.brakeMouse, S.brakeTouch); S.brake += (bw - S.brake) * Math.min(1, dt * (bw ? 8 : 10));
+      const bw = Math.max(S.brakeKey, S.brakeMouse, S.brakeTouch, S.brakePhone); S.brake += (bw - S.brake) * Math.min(1, dt * (bw ? 8 : 10));
       if (S.crash > 0) { S.crash -= dt; const f = 1 - S.crash / 3.4;
         fx.style.background = f < 0.12 ? '#b02020' : '#000'; fx.style.opacity = f < 0.12 ? 0.55 * (1 - f / 0.12) : f > 0.68 ? Math.min(1, (f - 0.68) / 0.12) * (f > 0.92 ? (1 - f) / 0.08 : 1) : 0;
         fx.textContent = f > 0.74 && f < 0.95 ? 'Back on the bike…' : '';
@@ -3920,7 +3924,7 @@ const DH = CHALLENGE && passW.route ? (() => {
       S.hint -= dt;
       const t = S.phase === 'climb' && fromTop ? '<b style="font-weight:600">Roll over the top to start the clock</b>' : S.phase === 'climb' ? `<b style="font-weight:600">The climb</b> · ${((summit - st.s) / 1000).toFixed(1)} km to the summit · ${fmt(S.clock)} <span id="dh-skip" style="margin-left:8px;padding:2px 9px;border:1px solid rgba(255,255,255,.5);border-radius:999px;font-size:11px;cursor:pointer;pointer-events:auto">Skip to the top</span>`
         : `<span style="font-size:28px;font-weight:700;font-variant-numeric:tabular-nums">${fmt(S.done ? S.tDown : S.clock - S.tTop)}</span><br><span style="opacity:.85">${((finish - Math.min(st.s, finish)) / 1000).toFixed(1)} km to go · ${S.crashes} crash${S.crashes === 1 ? '' : 'es'}${best.down != null ? ' · best ' + fmt(best.down) : ''}</span>`;
-      const h = t + (S.hint > 0 ? `<div style="opacity:.75;font-size:12px;margin-top:4px">${TOUCH ? 'Hold either side of the screen to steer · Brake button' : 'Steer with ← → or the mouse · brake with ↓, Space or the mouse button'}</div>` : '');
+      const h = t + (S.hint > 0 ? `<div style="opacity:.75;font-size:12px;margin-top:4px">${phoneOn() ? 'Steering from your phone · tilt it like handlebars, a thumb on the screen brakes' : TOUCH ? 'Hold either side of the screen to steer · Brake button' : 'Steer with ← → or the mouse · brake with ↓, Space or the mouse button · or tilt your phone (Devices → Gear shifter)'}</div>` : '');
       if (bar.dataset.h !== h) { bar.dataset.h = h; bar.innerHTML = h; const sk = bar.querySelector('#dh-skip'); if (sk) sk.onclick = e => { e.stopPropagation(); location.search = '?challenge=downhill&from=top'; }; }
       if (S.phase === 'descent' && S.hint < -100) S.hint = 0;
       $('dhdot').style.left = (50 + S.u * 46) + '%'; $('dhbrk').style.opacity = S.brake > 0.2 ? 1 : 0;

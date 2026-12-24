@@ -45,7 +45,7 @@
   if ($('c')) $('c').addEventListener('click', closeCode);
   const show = t => { if (ride().toast) ride().toast(t); };   // each tap is confirmed with the ride's own toast
   const state = () => ({ gear: +(($('gval') || {}).textContent || '').replace(/\D/g, '') || null, trainer: !!(ride().bike && ride().bike.point),
-    weather: (document.querySelector('#wx .on') || {}).textContent || '', weathers: [...document.querySelectorAll('#wx button')].map(b => [b.dataset.w, b.textContent]),
+    downhill: !!ride().downhill, weather: (document.querySelector('#wx .on') || {}).textContent || '', weathers: [...document.querySelectorAll('#wx button')].map(b => [b.dataset.w, b.textContent]),
     pacer: ride().pacer.on ? ride().pacer.watts : 0, watts: ride().pacer.watts, wait: !!ride().pacer.wait, stopped: !!ride().stopped,
     snd: ride().snd ? { world: ride().snd.world, music: ride().snd.music, wv: Math.round(ride().snd.wv * 100), mv: Math.round(ride().snd.mv * 100) } : null,
     // once stopped, what the ride came to, for the phone's summary
@@ -95,6 +95,9 @@
   const look = a => { const m = /^look:(off|(-?\d+):(-?\d+))$/.exec(a); if (!m || !ride().lookTo) return undefined;
     if (m[1] === 'off') { ride().lookTo(null); looking = false; return ''; }
     ride().lookTo(+m[2], +m[3]); const first = !looking; looking = true; return first ? 'Looking around · from your phone' : ''; };
+  // steer:-35:1 from the phone's steering view (tilt, as a percentage, and whether a thumb is braking). Only the first is announced.
+  const steer = a => { const m = /^steer:(-?\d+):([01])$/.exec(a); if (!m) return undefined; const d = ride().downhill; if (!d) return '';
+    return d.phone(+m[1] / 100, m[2] === '1') ? 'Steering from your phone' : ''; };
   const poll = async () => {
     inflight++;
     try {
@@ -103,7 +106,7 @@
       for (const t of j.taps) {
         if (t.at <= after) continue;                        // already acted on by the overlapping ask
         after = t.at;
-        const lk = look(t.action);
+        const sr = steer(t.action), lk = sr !== undefined ? sr : look(t.action);
         const named = /^weather:/.test(t.action) && document.querySelector('#wx [data-w="' + t.action.slice(8) + '"]');   // a weather picked by name
         const did = named ? (named.click(), 'Weather: ' + named.textContent) : act[t.action] ? act[t.action]() : lk !== undefined ? lk : sound(t.action), took = Math.max(0, Date.now() + skew - t.at);
         if (t.action !== 'hello' && lk === undefined) { taps++; sum += took; }

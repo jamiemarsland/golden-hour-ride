@@ -50,6 +50,16 @@
   button:active, button.hit { background: #ffcf8f; color: #2a1b0a; border-color: #ffcf8f; }
   .gears button { font-size: 64px; font-weight: 300; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
   .gears small { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .7; }
+  #b-steer { background: #b02020; border-color: #ff8a7a; font-size: 18px; font-weight: 600; padding: 18px 8px; } #b-steer[hidden] { display: none; }
+  /* the steering view: the phone held like handlebars. Tilt to steer; a thumb anywhere below the top row brakes */
+  #drive { position: fixed; inset: 0; background: #14110d; display: flex; flex-direction: column; touch-action: none;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); box-sizing: border-box; }
+  #drive[hidden] { display: none; }
+  #drive .top { display: flex; gap: 8px; } #drive .top button { flex: 1; padding: 12px 6px; font-size: 14px; border-radius: 14px; }
+  #zone { flex: 1; margin-top: 10px; border-radius: 22px; border: 1px dashed rgba(255,255,255,.25); position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  #zone.on { background: #6e1616; border-color: #ff8a7a; border-style: solid; }
+  #bars { width: 72%; height: 10px; border-radius: 5px; background: #ffcf8f; box-shadow: 0 0 0 6px rgba(255,207,143,.15); transition: transform .06s linear; }
+  #zone b { font-size: 30px; font-weight: 600; letter-spacing: .02em; } #zone span { font-size: 14px; opacity: .7; text-align: center; padding: 0 18px; line-height: 1.4; }
   #stop { background: #ffcf8f; color: #2a1b0a; border-color: #ffcf8f; font-weight: 600; }
 </style>
 </head>
@@ -61,6 +71,7 @@
     <button data-a="gear-" aria-label="Gear down">−<small>easier</small></button>
     <button data-a="gear+" aria-label="Gear up">+<small>harder</small></button>
   </div>
+  <button id="b-steer" hidden>Steer by tilting the phone</button>
   <div class="look">
     <button data-a="glance:left" aria-label="Look left for a moment">◀ Look left</button>
     <button data-a="look" id="b-look" aria-label="Open the look pad">Look</button>
@@ -88,6 +99,10 @@
   <button class="line" id="su-resume">Keep riding</button>
   <button class="line" id="su-new">New ride from here</button>
   <button class="line" id="su-restart">Restart from the start</button>
+</div>
+<div id="drive" hidden>
+  <div class="top"><button id="dr-straight">Set straight</button><button id="dr-done">Done</button></div>
+  <div id="zone"><div id="bars"></div><b id="dr-word">Brake</b><span id="dr-tip">Hold the phone like handlebars and tilt it to steer. Press anywhere here with a thumb to brake.</span></div>
 </div>
 <div id="sheet" hidden><div class="in"><h2 id="sh-title"></h2><div id="sh-body"></div><button class="done" id="sh-done">Done</button></div></div>
 <script>
@@ -164,6 +179,39 @@
     // a thumb held still sends nothing new, so repeat its position now and then: the ride takes silence to mean the phone has gone
     clearInterval(lookPad.keep); lookPad.keep = setInterval(() => { if (id !== null && pad.isConnected && performance.now() - lastAt > 900) { lastAt = performance.now(); lookSend(pad.dataset.want); } }, 300);
   };
+  // Steering by tilt, for the downhill challenge. The phone's own sense of which way is down gives the angle it is turned,
+  // in whatever way it is held; the angle when steering starts (or after Set straight) is straight ahead, and 30 degrees either
+  // way is full lock. About eight times a second the ride hears the newest angle and whether a thumb is on the brake;
+  // like the look pad, nothing queues: what goes next is always the latest. Silence lets go of the steering and the brake.
+  let tiltA = null, tiltZero = null, tiltOn = false, brakeOn = 0, steerAt = 0, steerMsg = '', steerKeep = null, steerWeak = false;
+  const onMotion = e => { const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+    const flat = Math.hypot(g.x, g.y) < 3; steerWeak = flat; if (flat) return;
+    const a = Math.atan2(g.x, g.y) * 180 / Math.PI; tiltA = tiltA == null ? a : tiltA + (((a - tiltA + 540) % 360) - 180) * 0.45;      // smoothed, the short way round
+    if (tiltZero == null) tiltZero = tiltA;
+    if (tiltOn) steerTick(); };
+  const steerVal = () => tiltA == null || tiltZero == null ? 0 : Math.max(-100, Math.min(100, Math.round(-(((tiltA - tiltZero + 540) % 360) - 180) / 30 * 100)));
+  const steerTick = (force) => {
+    const v = steerVal(), msg = 'steer:' + v + ':' + brakeOn;
+    $('bars').style.transform = 'rotate(' + (v / 100 * 30) + 'deg)';
+    $('dr-tip').textContent = steerWeak ? 'Hold the phone up, facing you, not flat.' : 'Hold the phone like handlebars and tilt it to steer. Press anywhere here with a thumb to brake.';
+    const now = performance.now();
+    if (force || (msg !== steerMsg && now - steerAt > 120) || now - steerAt > 400) { steerMsg = msg; steerAt = now; lookSend(msg); }
+  };
+  const startSteer = async () => {
+    try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission && (await DeviceMotionEvent.requestPermission()) !== 'granted') { say('The phone said no to tilt. Allow Motion & Orientation for this site.'); return; } }
+    catch (err) { say('Could not ask the phone for its tilt.'); return; }
+    if (!window.DeviceMotionEvent) { say('This phone does not tell the page how it is tilted.'); return; }
+    if (!startSteer.on) { startSteer.on = true; addEventListener('devicemotion', onMotion); }
+    tiltZero = tiltA; tiltOn = true; brakeOn = 0; $('drive').hidden = false; if (navigator.vibrate) navigator.vibrate(20);
+    clearInterval(steerKeep); steerKeep = setInterval(() => { if (tiltOn) steerTick(); }, 150);
+  };
+  const stopSteer = () => { if (!tiltOn) return; tiltOn = false; brakeOn = 0; clearInterval(steerKeep); $('drive').hidden = true; lookSend('steer:0:0'); };
+  $('b-steer').addEventListener('click', startSteer);
+  $('dr-done').addEventListener('pointerdown', e => { e.preventDefault(); stopSteer(); });
+  $('dr-straight').addEventListener('pointerdown', e => { e.preventDefault(); tiltZero = tiltA; if (navigator.vibrate) navigator.vibrate(10); steerTick(true); });
+  { const z = $('zone'), held = new Set(), set = () => { const b = held.size ? 1 : 0; if (b !== brakeOn) { brakeOn = b; z.classList.toggle('on', !!b); $('dr-word').textContent = b ? 'Braking' : 'Brake'; if (b && navigator.vibrate) navigator.vibrate(12); steerTick(true); } };
+    z.addEventListener('pointerdown', e => { e.preventDefault(); held.add(e.pointerId); set(); });
+    for (const t of ['pointerup', 'pointercancel', 'pointerleave']) z.addEventListener(t, e => { held.delete(e.pointerId); set(); }); }
   const closeSheet = () => { if (sheetFor === 'look') { clearInterval(lookPad.keep); lookSend('look:off'); } $('sheet').hidden = true; sheetFor = ''; };
   // Done answers a fresh touch, not a click: the sheet opens under the finger, and lifting it must not close the sheet
   $('sh-done').addEventListener('pointerdown', e => { e.preventDefault(); closeSheet(); });
@@ -176,6 +224,7 @@
       $('s-pacer').textContent = s.pacer ? s.pacer + ' W' : 'off'; $('b-pacer').classList.toggle('live', !!s.pacer);
       $('s-stop').textContent = s.stopped ? 'Resume' : 'Stop';
       $('s-sound').textContent = s.snd ? [s.snd.world ? 'world' : '', s.snd.music ? 'music' : ''].filter(Boolean).join(' + ') || 'ride only' : ''; $('b-sound').classList.toggle('live', !!(s.snd && s.snd.music));
+      $('b-steer').hidden = !s.downhill || s.stopped; if (tiltOn && (!s.downhill || s.stopped)) stopSteer();
       summary(s);
     } catch (err) {}
   };
@@ -226,7 +275,7 @@
     send('hello'); document.addEventListener('visibilitychange', () => { if (!document.hidden) send('hello'); });      // back to the remote: tell the laptop we are here
     const fire = b => { if (navigator.vibrate) navigator.vibrate(15); if (b.dataset.a === 'gear+' || b.dataset.a === 'gear-') shiftNow(b.dataset.a === 'gear+'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 140); send(b.dataset.a); soon(); };
     // gears and Stop act the instant you touch them; a tap on Weather, Pacer or Sound opens its choices
-    for (const b of document.querySelectorAll('main button')) b.addEventListener('pointerdown', e => {
+    for (const b of document.querySelectorAll('main button[data-a]')) b.addEventListener('pointerdown', e => {
       e.preventDefault();
       if (b.dataset.a === 'weather' || b.dataset.a === 'pacer' || b.dataset.a === 'sound' || b.dataset.a === 'look') { if (navigator.vibrate) navigator.vibrate(10); sheet(b.dataset.a); }
       else fire(b);
