@@ -88,7 +88,7 @@ const ROUTE = (() => {
   for (let k = 0; k < 3; k++) for (let i = 1; i < pts.length - 1; i++) pts[i][1] = (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4;      // no kinks in the climbs
   return pts; })();
 export const route = ROUTE;
-export const journey = { name: 'Highland journey', stages: STAGES.map((s, i) => ({ at: Math.round(STARTS[i] * (ROUTE.length - 1) * STEP / TOTAL), name: s.name, note: s.note })) };
+export const journey = { name: 'Highland journey', stages: STAGES.map((s, i) => ({ at: Math.round(STARTS[i] * (ROUTE.length - 1) * STEP / TOTAL), name: s.name, note: s.note, water: s.wet ? (s.wet < 0 ? 'left' : 'right') : s.river ? (s.river > 0 ? 'river-right' : 'river-left') : '' })) };   // water: for the map
 
 export default async function build(kit) {
   const { scene, camera, renderer, road } = kit, rand = kit.random(1979);

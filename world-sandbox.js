@@ -119,7 +119,7 @@ export async function build({ THREE, scene, camera, renderer, files, onError, on
       const r = Array.isArray(m.route) && m.route.length >= 8 && m.route.length <= MAX_ROUTE && m.route.every(p => Array.isArray(p) && p.length === 3 && p.every(num) && Math.abs(p[0]) < 3e4 && Math.abs(p[2]) < 3e4 && Math.abs(p[1]) < 9000) ? m.route : null;
       if (m.route && !r) onError('The route in world.js was not used: it needs 8 or more points, each [x, height, z] in metres, within 30 km of the middle. The ride uses its own road instead.');
       me.route = r; setLook(m.look);
-      const j = m.journey; me.journey = r && j && typeof j === 'object' && Array.isArray(j.stages) ? { name: clip(j.name, 60), stages: j.stages.slice(0, 40).filter(x => x && num(x.at) && x.at >= 0).map(x => ({ at: +x.at, name: clip(x.name, 50), note: clip(x.note, 120) })) } : null;      // a journey: a long road ridden over several days
+      const j = m.journey; me.journey = r && j && typeof j === 'object' && Array.isArray(j.stages) ? { name: clip(j.name, 60), stages: j.stages.slice(0, 40).filter(x => x && num(x.at) && x.at >= 0).map(x => ({ at: +x.at, name: clip(x.name, 50), note: clip(x.note, 120), water: ['left', 'right', 'river-left', 'river-right'].includes(x.water) ? x.water : '' })) } : null;      // a journey: a long road ridden over several days
       ready();
     }
     if (m.t === 'look') setLook(m.look);

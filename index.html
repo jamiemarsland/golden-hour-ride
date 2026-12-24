@@ -220,6 +220,7 @@
   #log td:last-child { text-align: right; }
   #log .muted { opacity: .65; }
   #log button { margin-top: 12px; font: inherit; font-size: 11px; color: #fff; background: none; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+  #jmap[hidden] { display: none !important; }
   body.clean #hud, body.clean #ctl, body.clean #place, body.clean #menu, body.clean #devices, body.clean #toast, body.clean #help, body.clean #log, body.clean #credit, body.clean #lapbar, body.clean #lapsay, body.clean #jbar { display: none; }
   body.clean { cursor: none; }
   body.nocursor, body.nocursor * { cursor: none !important; }      /* riding, and the mouse left alone for a few seconds */
@@ -371,7 +372,7 @@
   <h3>Workouts</h3>
   <p>Press <b>Workouts</b>, set your FTP and choose one, or open your own .zwo, .erg or .mrc file. A smart trainer holds each target for you, so you only keep the pedals turning. If your legs stall it eases off until you spin up again. The gear keys make the whole workout 2 % easier or harder.</p>
   <h3>Highland journey</h3>
-  <p>One long road, about 100 km, from a sea loch over a pass, through a pinewood and down a glen to a harbour village. Choose it from <b>Course</b>. Ride as far as you like: next time you open it, it picks up where you stopped. The top of the screen says which day it is, how far you have come and which stage you are on.</p>
+  <p>One long road, about 100 km, from a sea loch over a pass, through a pinewood and down a glen to a harbour village. Choose it from <b>Course</b>. Ride as far as you like: next time you open it, it picks up where you stopped. The top of the screen says which day it is, how far you have come and which stage you are on: tap it, or press <b>J</b>, for the map of the whole road, where each day ended and the climbs ahead.</p>
   <h3>Your worlds</h3>
   <p>Make your own place to ride with your own AI and the <a href="world-kit/" target="_blank" rel="noopener" style="color:#ffcf8f">world kit</a>, then open its folder from <b>Course → Your worlds…</b>. It stays on this computer, walled off from everything else. In Chrome and Edge it reloads by itself when you change it.</p>
   <h3>Ride together</h3>
@@ -794,7 +795,7 @@ if (USERW && !myWorld) { location.replace(location.pathname); await new Promise(
 const journeyFiles = JOURNEY ? await (async () => { const base = './journeys/' + JOURNEY + '/', list = await (await fetch(base + 'files.json')).json(), files = {};
   await Promise.all(list.map(async ([name, type]) => { files[name] = { type, buf: await (await fetch(base + name)).arrayBuffer() }; })); return files; })() : null;
 const worldErr = [], worldErrSay = t => { worldErr.push(t); if (window.worldErr) window.worldErr(t); };
-const passW = INWORLD ? await (await import('./world-sandbox.js?v=2')).build({ THREE, scene, camera, renderer, files: USERW ? myWorld.files : journeyFiles, onError: worldErrSay, onLook: l => { if (window.worldLook) window.worldLook(l); } })
+const passW = INWORLD ? await (await import('./world-sandbox.js?v=3')).build({ THREE, scene, camera, renderer, files: USERW ? myWorld.files : journeyFiles, onError: worldErrSay, onLook: l => { if (window.worldLook) window.worldLook(l); } })
   : PASS ? await (await import(GRAVEL ? './alpine-world.js?v=5' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING }) : null;
 if (PASS) addEventListener('resize', () => passW.resize());
 
@@ -3705,11 +3706,12 @@ const JM = JOURNEY && passW.route ? (() => {
   if (!save || !(save.s >= 0)) save = { s: 0, rides: 0, done: 0, began: Date.now() };
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
   const bar = document.createElement('div'); bar.id = 'jbar';
-  bar.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;font:12px/1.3 -apple-system,Segoe UI,sans-serif;letter-spacing:.05em;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.6);white-space:nowrap;pointer-events:none;opacity:.9';
+  bar.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:3;font:12px/1.3 -apple-system,Segoe UI,sans-serif;letter-spacing:.05em;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.6);white-space:nowrap;opacity:.9;cursor:pointer';
+  bar.title = 'Map (J)';
   document.body.appendChild(bar);
   const stageAt = x => { let k = -1; for (let i = 0; i < stages.length; i++) if (x >= stages[i].at) k = i; return k; };
   let counted = false, last = 0, stageI = -1, arrived = false, prev = 0;
-  const show = () => { bar.innerHTML = `<b style="font-weight:600">Day ${save.rides + (counted ? 0 : 1)}</b> · ${(Math.min(st.s, finish) / 1000).toFixed(1)} of ${Math.round(finish / 1000)} km` + (stageI >= 0 ? ' · ' + stages[stageI].name : ''); };
+  const show = () => { bar.innerHTML = `<b style="font-weight:600">Day ${save.rides + (counted ? 0 : 1)}</b> · ${(Math.min(st.s, finish) / 1000).toFixed(1)} of ${Math.round(finish / 1000)} km` + (stageI >= 0 ? ' · ' + stages[stageI].name : '') + ' <span style="margin-left:6px;padding:2px 8px;border:1px solid rgba(255,255,255,.45);border-radius:999px;font-size:11px">Map</span>'; };
   const begin = x => { st.s = st.s0 = Math.max(0, Math.min(x, finish - 30)); stageI = stageAt(st.s); arrived = false; show(); };
   if (save.done) {             // they have been all the way: start again, or ride the last stretch into the harbour once more
     const card = document.createElement('div'); card.id = 'jdone';
@@ -3721,19 +3723,85 @@ const JM = JOURNEY && passW.route ? (() => {
     begin(finish - 4000);
   } else begin(save.s);
   const arrive = () => {
-    arrived = true; st.s = finish - 0.1; st.v = 0; save.s = finish; save.done = Date.now(); if (!counted) { counted = true; save.rides++; } persist(); show();
+    arrived = true; st.s = finish - 0.1; st.v = 0; save.s = finish; save.done = Date.now(); if (!counted) { counted = true; save.rides++; } (save.ends ||= [])[save.rides - 1] = finish; persist(); show();
     lapSay(`Day ${save.rides} · ${Math.round(finish / 1000)} km`, 'You have arrived', true, 14); toast(stages.length ? stages[stages.length - 1].name : 'The end of the road');
     setTimeout(() => { if (!st.stopped) stopRide(); }, 7000); };
-  return { finish, get stage() { return stageI; }, save: () => save, step() {
+  return { finish, stages, name, get counted() { return counted; }, get arrived() { return arrived; }, get stage() { return stageI; }, save: () => save, step() {
     if (arrived) { st.s = finish - 0.1; st.v = 0; return; }
     if (st.s >= finish || (prev > finish - 500 && st.s < 500)) { arrive(); return; }      // (past the end, the road would wrap back to the start)
     prev = st.s;
     if (!counted && st.s - st.s0 > 1500) { counted = true; save.rides++; }
     const k = stageAt(st.s); if (k !== stageI) { stageI = k; if (k >= 0) lapSay(stages[k].note || `Stage ${k + 1} of ${stages.length}`, stages[k].name, true, 8); }
-    const now = performance.now(); if (now - last > 4000) { last = now; save.s = st.s; persist(); show(); } } };
+    const now = performance.now(); if (now - last > 4000) { last = now; save.s = st.s; if (counted) (save.ends ||= [])[save.rides - 1] = st.s; persist(); show(); } } };
 })() : null;
-if (JM) addEventListener('pagehide', () => { const sv = JM.save(); if (!sv.done) { sv.s = st.s; try { localStorage.setItem('golden-hour-ride-journey-' + JOURNEY, JSON.stringify(sv)); } catch (e) {} } });
+if (JM) addEventListener('pagehide', () => { const sv = JM.save(); if (!sv.done) { sv.s = st.s; if (JM.counted) (sv.ends ||= [])[sv.rides - 1] = st.s; try { localStorage.setItem('golden-hour-ride-journey-' + JOURNEY, JSON.stringify(sv)); } catch (e) {} } });
 st.journey = JM;                                            // for testing
+
+// the journey map: the whole road from above with the part you have ridden, where each day ended, the stages, and the climb profile. Tap the bar at the top or press J.
+const JMAP = JM ? (() => {
+  const fi = Math.min(N - 1, Math.floor(JM.finish / LEN * N)), step = Math.max(1, Math.floor(fi / 1600)), idx = s => Math.max(0, Math.min(fi, Math.round(s / LEN * N)));
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let i = 0; i <= fi; i += step) { const p = P[i]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const box = document.createElement('div'); box.id = 'jmap'; box.hidden = true;
+  box.style.cssText = 'position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(10,8,6,.35);backdrop-filter:blur(3px)';
+  box.innerHTML = `<div style="position:relative;width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:20px 22px 16px;border-radius:20px;background:rgba(24,19,14,.92);border:1px solid rgba(255,255,255,.22);color:#fff;font:13px/1.45 -apple-system,Segoe UI,sans-serif">
+    <button id="jm-x" aria-label="Close" style="position:absolute;right:12px;top:10px;font:20px/1 inherit;background:none;border:0;color:#fff;opacity:.7;cursor:pointer;padding:6px">×</button>
+    <div style="font-size:18px;font-weight:600">${JM.name}</div><div id="jm-sub" style="opacity:.75;margin:2px 0 10px"></div>
+    <canvas id="jm-c" style="display:block;width:100%;border-radius:12px;background:#2a3a3e"></canvas>
+    <canvas id="jm-e" style="display:block;width:100%;height:84px;margin-top:10px"></canvas>
+    <div id="jm-st" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;margin-top:12px;font-size:12px"></div></div>`;
+  document.body.appendChild(box);
+  const c = box.querySelector('#jm-c'), e = box.querySelector('#jm-e'), PAL = ['#7fb4c9', '#c9a46b', '#a88f6e', '#5f8a5a', '#8aa86a', '#d49a6a', '#e7c07a'];
+  const draw = () => {
+    const sv = JM.save(), at = Math.min(st.s, JM.finish), dpr = Math.min(2, devicePixelRatio || 1), W = c.clientWidth, pad = 26;
+    const sc = Math.min((W - pad * 2) / (x1 - x0), 1e9), H = Math.round(Math.min((z1 - z0) * sc + pad * 2, innerHeight * 0.52));
+    const k = Math.min((W - pad * 2) / (x1 - x0), (H - pad * 2) / (z1 - z0)), ox = (W - (x1 - x0) * k) / 2, oz = (H - (z1 - z0) * k) / 2;
+    const X = p => ox + (p.x - x0) * k, Y = p => oz + (p.z - z0) * k;
+    c.width = W * dpr; c.height = H * dpr; c.style.height = H + 'px'; const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#33464a'); bg.addColorStop(1, '#2a3630'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const path = (a, b) => { g.beginPath(); for (let i = a; i <= b; i += step) { const p = P[Math.min(i, b)]; i === a ? g.moveTo(X(p), Y(p)) : g.lineTo(X(p), Y(p)); } g.lineTo(X(P[b]), Y(P[b])); };
+    g.lineCap = g.lineJoin = 'round';
+    const side = (a, b, off) => { g.beginPath(); let f = true; for (let i = a; i <= b; i += step) { const j = Math.min(i, b), q = P[Math.min(fi, j + 60)], o = P[Math.max(0, j - 60)], dx = q.x - o.x, dz = q.z - o.z, L = Math.hypot(dx, dz) || 1, p = P[j];
+      const x = X(p) + dz / L * off, y = Y(p) - dx / L * off; f ? g.moveTo(x, y) : g.lineTo(x, y); f = false; } };     // a line beside the road, off px to its left (negative: right)
+    const runs = []; JM.stages.forEach((sg, i) => { const a = idx(sg.at), b = i + 1 < JM.stages.length ? idx(JM.stages[i + 1].at) : fi, r = runs[runs.length - 1];
+      if (sg.water && r && r.w === sg.water) r.b = b; else if (sg.water) runs.push({ w: sg.water, a, b, first: i === 0 }); });    // stretches of the same water, drawn as one
+    g.lineCap = 'butt'; for (const r of runs) { const L = r.w.endsWith('left') ? 1 : -1;
+      if (r.w.startsWith('river')) { side(r.a, r.b, -L * 4); g.strokeStyle = 'rgba(120,170,200,.7)'; g.lineWidth = 1.5; g.stroke(); continue; }
+      const w = r.first ? Math.max(18, 950 * k) : 160; side(r.a, r.b, L * (w / 2 + 4)); g.strokeStyle = 'rgba(96,140,168,.5)'; g.lineWidth = w; g.stroke(); }   // a loch at the start, open sea later
+    g.lineCap = 'round';
+    path(0, fi); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 7; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 3; g.stroke();
+    const ai = idx(at); if (ai > 0) { path(0, ai); g.strokeStyle = '#ffcf8f'; g.lineWidth = 4; g.shadowColor = 'rgba(255,190,110,.7)'; g.shadowBlur = 8; g.stroke(); g.shadowBlur = 0; }
+    g.font = '600 11px -apple-system,Segoe UI,sans-serif'; g.textBaseline = 'middle'; const used = [], hits = (x, y, w, h) => used.some(r => x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]);
+    JM.stages.forEach((sg, i) => { const p = P[idx(sg.at)], x = X(p), y = Y(p); g.fillStyle = PAL[i % PAL.length]; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 1.5; g.stroke();
+      const lab = sg.name, tw = g.measureText(lab).width, lx = x + 9 + tw > W - 6 ? x - 9 - tw : x + 9; used.push([lx - 2, y - 8, tw + 4, 16], [x - 6, y - 6, 12, 12]); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillText(lab, lx + 1, y + 1); g.fillStyle = at >= sg.at ? '#fff' : 'rgba(255,255,255,.7)'; g.fillText(lab, lx, y); });
+    (sv.ends || []).forEach((s, i) => { if (!(s > 0) || i === (sv.ends.length - 1) && !sv.done && JM.counted) return; const p = P[idx(s)]; g.fillStyle = '#ffcf8f'; g.beginPath(); g.arc(X(p), Y(p), 3, 0, 7); g.fill();
+      g.font = '10px -apple-system,Segoe UI,sans-serif'; const lab = 'Day ' + (i + 1), tw = g.measureText(lab).width, x = X(p), y = Y(p);
+      const spot = [[6, -9], [6, 9], [-6 - tw, 9], [-6 - tw, -9], [-tw / 2, 14], [-tw / 2, -14]].find(([dx, dy]) => !hits(x + dx, y + dy - 6, tw, 12) && x + dx > 2 && x + dx + tw < W - 2) || [6, -9];
+      used.push([x + spot[0], y + spot[1] - 6, tw, 12]); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillText(lab, x + spot[0] + 1, y + spot[1] + 1); g.fillStyle = 'rgba(255,230,190,.95)'; g.fillText(lab, x + spot[0], y + spot[1]); });
+    const fp = P[fi]; g.fillStyle = '#fff'; g.fillRect(X(fp) - 1, Y(fp) - 14, 2, 14); g.fillStyle = '#ffcf8f'; g.beginPath(); g.moveTo(X(fp) + 1, Y(fp) - 14); g.lineTo(X(fp) + 11, Y(fp) - 10); g.lineTo(X(fp) + 1, Y(fp) - 6); g.fill();
+    const me = P[ai], t = performance.now() / 1000; g.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.2 * Math.sin(t * 4)) + ')'; g.beginPath(); g.arc(X(me), Y(me), 10, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(X(me), Y(me), 5, 0, 7); g.fill(); g.strokeStyle = '#2a1b0a'; g.lineWidth = 2; g.stroke();
+    // the climb profile, with the stages coloured underneath
+    const EW = e.clientWidth, EH = 84; e.width = EW * dpr; e.height = EH * dpr; const h = e.getContext('2d'); h.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const ex = i => 4 + i / fi * (EW - 8), ey = y => EH - 16 - (y - y0) / Math.max(1, y1 - y0) * (EH - 30);
+    const prof = (a, b) => { h.beginPath(); h.moveTo(ex(a), EH - 16); for (let i = a; i <= b; i += step) h.lineTo(ex(i), ey(P[i].y)); h.lineTo(ex(b), ey(P[b].y)); h.lineTo(ex(b), EH - 16); h.closePath(); };
+    prof(0, fi); h.fillStyle = 'rgba(255,255,255,.12)'; h.fill(); if (ai > 0) { prof(0, ai); h.fillStyle = 'rgba(255,207,143,.55)'; h.fill(); }
+    JM.stages.forEach((sg, i) => { const a = idx(sg.at), b = i + 1 < JM.stages.length ? idx(JM.stages[i + 1].at) : fi; h.fillStyle = PAL[i % PAL.length]; h.fillRect(ex(a), EH - 12, ex(b) - ex(a) - 1, 4); });
+    h.fillStyle = '#fff'; h.fillRect(ex(ai) - 1, 6, 2, EH - 20); h.font = '10px -apple-system,Segoe UI,sans-serif'; h.fillStyle = 'rgba(255,255,255,.6)'; h.textBaseline = 'top';
+    let hi = 0; for (let i = 0; i <= fi; i += step) if (P[i].y > P[hi].y) hi = i; h.fillText(Math.round(P[hi].y - y0) + ' m up', Math.min(ex(hi) + 4, EW - 50), Math.max(0, ey(P[hi].y) - 12));
+    const left = Math.max(0, JM.finish - at) / 1000;
+    box.querySelector('#jm-sub').textContent = sv.done && left < 0.1 ? `All ${Math.round(JM.finish / 1000)} km ridden in ${sv.rides} ride${sv.rides === 1 ? '' : 's'}` :
+      `Day ${sv.rides + (JM.counted ? 0 : 1)} · ${(at / 1000).toFixed(1)} km ridden · ${left.toFixed(1)} km to go`;
+    box.querySelector('#jm-st').innerHTML = JM.stages.map((sg, i) => { const b = i + 1 < JM.stages.length ? JM.stages[i + 1].at : JM.finish, f = Math.max(0, Math.min(1, (at - sg.at) / (b - sg.at)));
+      return `<div style="opacity:${f > 0 ? 1 : .6}"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${PAL[i % PAL.length]};margin-right:6px"></span>${sg.name}<div style="height:3px;border-radius:2px;background:rgba(255,255,255,.15);margin-top:4px"><div style="height:100%;width:${f * 100}%;border-radius:2px;background:#ffcf8f"></div></div><div style="opacity:.6;font-size:11px;margin-top:2px">${((b - sg.at) / 1000).toFixed(0)} km${f >= 1 ? ' · done' : f > 0 ? ' · ' + ((b - Math.max(at, sg.at)) / 1000).toFixed(1) + ' km left' : ''}</div></div>`; }).join('');
+  };
+  let tick = 0; const loop = () => { if (box.hidden) return; draw(); tick = setTimeout(() => requestAnimationFrame(loop), 120); };
+  const open = v => { box.hidden = !v; clearTimeout(tick); if (v) loop(); };
+  document.getElementById('jbar').onclick = e => { e.stopPropagation(); open(true); };
+  box.onclick = e => { if (e.target === box) open(false); }; box.querySelector('#jm-x').onclick = () => open(false);
+  addEventListener('keydown', e => { if ((e.key === 'j' || e.key === 'J') && !e.metaKey && !e.ctrlKey && !e.altKey) open(box.hidden); if (e.key === 'Escape') open(false); });
+  return { open, draw };
+})() : null;
 // the menu: one button, the M key, and a click on the scenery closes it. The ride log shares its corner, so only one is open.
 let toastT = 0;
 const toast = t => { $('toast').textContent = t; $('toast').style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').style.opacity = 0; }, 1600); };
