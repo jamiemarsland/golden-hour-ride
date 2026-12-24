@@ -3,16 +3,18 @@
 (() => {
   // How often to ask the relay for taps. Up to two asks overlap, so a tap waits roughly half a round trip, not a whole one.
   // Quick while the phone is in use, slower once it has been quiet for two minutes.
-  const FAST_MS = 110, IDLE_MS = 600;
+  const FAST_MS = 110, IDLE_MS = 600, ASLEEP_MS = 1500;     // ASLEEP: a phone paired before, not heard from yet in this ride
   let inflight = 0;
-  // The pairing code lasts as long as the tab, not the page: choosing another course reloads the page, and the phone should carry on working.
-  const KEEP = 'golden-hour-ride-remote';
-  let kept = null; try { kept = JSON.parse(sessionStorage.getItem(KEEP)); } catch (e) {}
+  // The pairing code is remembered on this computer, so a phone paired once works again next time without scanning:
+  // open the remote on the phone (it remembers the code too) and it simply connects. "New code" pairs a different phone instead.
+  const KEEP = 'golden-hour-ride-remote', store = (() => { try { localStorage.setItem(KEEP + '-t', '1'); return localStorage; } catch (e) { return sessionStorage; } })();
+  let kept = null; try { kept = JSON.parse(store.getItem(KEEP) || sessionStorage.getItem(KEEP)); } catch (e) {}
   if (!kept || !/^[a-z0-9]{8}$/.test(kept.code)) kept = null;
-  const code = kept ? kept.code : Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
-  const url = location.origin + '/remote#' + code;
+  const fresh = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+  let code = kept ? kept.code : fresh(), paired = !!(kept && (kept.paired || kept.seen));
+  let url = location.origin + '/remote#' + code;
   const box = document.createElement('div');
-  box.innerHTML = `<div id="rm-panel" hidden><button id="rm-close" aria-label="Close">✕</button><div id="rm-title">Change gear from your phone</div><div id="rm-sub">Scan this with your phone's camera, then tap − and + to shift.</div><div id="rm-qr"></div><div id="rm-url"></div><div id="rm-status">Waiting for your phone</div></div>`;
+  box.innerHTML = `<div id="rm-panel" hidden><button id="rm-close" aria-label="Close">✕</button><div id="rm-title">Change gear from your phone</div><div id="rm-sub">Scan this with your phone's camera, then tap − and + to shift. You only do this once: next time, open the remote on your phone (add it to your home screen) and it connects by itself.</div><div id="rm-qr"></div><div id="rm-url"></div><div id="rm-status">Waiting for your phone</div><button id="rm-new">Pair a different phone</button></div>`;
   box.style.cssText = 'position:fixed;right:18px;bottom:44px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:11px/1.4 -apple-system,Segoe UI,sans-serif;letter-spacing:.06em;color:#fff';
   document.body.appendChild(box);
   // Phone remote is a row in the ride's Devices panel, with its own dot on the Devices chip; the pairing code shows at the bottom right
@@ -25,7 +27,7 @@
   const dot = document.createElement('span'); dot.className = 'dd'; dot.id = 'dd-phone';
   if ($('devbtn')) $('devbtn').insertBefore(dot, $('dd-voice'));
   let seen = 0;                                             // when the phone last sent anything
-  const phoneState = () => { const live = Date.now() - seen < 5 * 60000 && seen; dot.className = 'dd' + (live ? ' ok' : ''); $('ds-phone').textContent = live ? 'Your phone is connected' : started ? 'Waiting for your phone' : 'Change gear from your phone'; btn.textContent = panel.hidden ? (started ? 'Show code' : 'Pair phone') : 'Hide code'; };
+  const phoneState = () => { const live = Date.now() - seen < 5 * 60000 && seen; dot.className = 'dd' + (live ? ' ok' : ''); $('ds-phone').textContent = live ? 'Your phone is connected' : paired ? 'Paired · open the remote on your phone' : started ? 'Waiting for your phone' : 'Change gear from your phone'; btn.textContent = panel.hidden ? (started ? 'Show code' : 'Pair phone') : 'Hide code'; };
   // the pairing code sits in the middle of the screen, large enough to scan from the saddle
   panel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;box-sizing:border-box;width:min(340px,calc(100vw - 36px));background:rgba(20,16,12,.9);border:1px solid rgba(255,255,255,.3);border-radius:18px;padding:18px;text-align:center;backdrop-filter:blur(8px)';
   $('rm-url').style.cssText = 'margin-top:8px;opacity:.6;word-break:break-all;font-size:10px';
@@ -38,6 +40,8 @@
   // three ways to put the code away: the ✕, a click on the scenery, or it closes itself once the phone connects
   const closeCode = () => { if (!panel.hidden) { panel.hidden = true; phoneState(); } };
   $('rm-close').onclick = closeCode;
+  $('rm-new').style.cssText = 'margin-top:12px;background:none;border:0;color:#fff;opacity:.6;font:inherit;font-size:12px;text-decoration:underline;cursor:pointer';
+  $('rm-new').onclick = () => { code = fresh(); url = location.origin + '/remote#' + code; paired = false; seen = 0; after = Date.now() - 1000; $('rm-url').textContent = url; keep(); drawCode(); status('Waiting for your phone'); phoneState(); };
   if ($('c')) $('c').addEventListener('click', closeCode);
   const show = t => { if (ride().toast) ride().toast(t); };   // each tap is confirmed with the ride's own toast
   const state = () => ({ gear: +(($('gval') || {}).textContent || '').replace(/\D/g, '') || null, trainer: !!(ride().bike && ride().bike.point),
@@ -66,7 +70,7 @@
   const report = () => { const st = JSON.stringify(state()); if (st === sentState) return; sentState = st;
     fetch('/api/remote/state', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, state: JSON.parse(st) }) }).catch(() => { sentState = ''; }); };
   let started = false, after = kept && kept.after > Date.now() - 600000 ? kept.after : Date.now() - 1000, skew = 0, taps = 0, sum = 0;
-  const keep = () => { try { sessionStorage.setItem(KEEP, JSON.stringify({ code, seen, after })); } catch (e) {} };
+  const keep = () => { try { store.setItem(KEEP, JSON.stringify({ code, seen, after, paired })); } catch (e) {} };
   const status = t => { $('rm-status').textContent = t; };
   const ride = () => window.ride;
   const act = {
@@ -104,14 +108,14 @@
         const did = named ? (named.click(), 'Weather: ' + named.textContent) : act[t.action] ? act[t.action]() : lk !== undefined ? lk : sound(t.action), took = Math.max(0, Date.now() + skew - t.at);
         if (t.action !== 'hello' && lk === undefined) { taps++; sum += took; }
         if (did) show(did);
-        seen = Date.now(); phoneState(); keep();
+        seen = Date.now(); paired = true; phoneState(); keep();
         if (lk === undefined || did) status((did || t.action) + ' · ' + took + ' ms' + (taps > 1 ? ' · average ' + Math.round(sum / taps) + ' ms' : ''));
       }
       if (j.taps.length) report();
     } catch (err) { status('Lost the relay, retrying…'); }
     inflight--;
   };
-  const tick = () => { if (inflight < 2) poll(); setTimeout(tick, !seen || Date.now() - seen < 120000 ? FAST_MS : IDLE_MS); };
+  const tick = () => { if (inflight < 2) poll(); setTimeout(tick, !seen ? (paired && panel.hidden ? ASLEEP_MS : FAST_MS) : Date.now() - seen < 120000 ? FAST_MS : IDLE_MS); };
   window.rideRemote = { code, url, stats: () => ({ taps, average: taps ? Math.round(sum / taps) : null }) };   // for testing
   btn.onclick = () => {
     panel.hidden = !panel.hidden;
@@ -127,6 +131,6 @@
     s.onerror = () => { $('rm-qr').textContent = 'Could not draw the code. Type the address below into your phone.'; };
     document.head.appendChild(s);
   };
-  // a phone that was in use within the last half hour, in this tab: carry straight on, without showing the code again
-  if (kept && kept.seen && Date.now() - kept.seen < 30 * 60000) { seen = kept.seen; begin(); }
+  // a phone paired before on this computer: listen for it straight away, without showing the code again
+  if (paired) { if (kept.seen && Date.now() - kept.seen < 30 * 60000) seen = kept.seen; begin(); }
 })();

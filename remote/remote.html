@@ -92,7 +92,9 @@
 <div id="sheet" hidden><div class="in"><h2 id="sh-title"></h2><div id="sh-body"></div><button class="done" id="sh-done">Done</button></div></div>
 <script>
   // The phone side of the remote. The pairing code comes from the QR code, after the # in the address.
-  const code = location.hash.slice(1).toLowerCase(), status = document.getElementById('status');
+  // The phone remembers it, so next time the remote can be opened from a bookmark or the home screen and it connects straight away.
+  const code = (() => { const h = location.hash.slice(1).toLowerCase(); try { if (/^[a-z0-9]{6,12}$/.test(h)) localStorage.setItem('golden-hour-ride-remote', h); return h || localStorage.getItem('golden-hour-ride-remote') || ''; } catch (e) { return h; } })(), status = document.getElementById('status');
+  if (code && !location.hash) history.replaceState(null, '', '#' + code);
   const say = t => { status.textContent = t; };
   const send = async action => {
     const t0 = performance.now();
@@ -221,7 +223,7 @@
   const soon = () => { for (const ms of [450, 900, 1600]) setTimeout(refresh, ms); };
   if (!/^[a-z0-9]{6,12}$/.test(code)) say('Open this page by scanning the code on the ride.');
   else {
-    send('hello');
+    send('hello'); document.addEventListener('visibilitychange', () => { if (!document.hidden) send('hello'); });      // back to the remote: tell the laptop we are here
     const fire = b => { if (navigator.vibrate) navigator.vibrate(15); if (b.dataset.a === 'gear+' || b.dataset.a === 'gear-') shiftNow(b.dataset.a === 'gear+'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 140); send(b.dataset.a); soon(); };
     // gears and Stop act the instant you touch them; a tap on Weather, Pacer or Sound opens its choices
     for (const b of document.querySelectorAll('main button')) b.addEventListener('pointerdown', e => {
