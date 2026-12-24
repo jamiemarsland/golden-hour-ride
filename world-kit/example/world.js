@@ -267,7 +267,38 @@ export default async function build(kit) {
   const plantTex = texture(pc); plantTex.wrapS = plantTex.wrapT = THREE.ClampToEdgeWrapping;
   const cards = (cell, planes = 3) => { const parts = []; for (let k = 0; k < planes; k++) { const p = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(k / planes * Math.PI), uv = p.attributes.uv, nn = p.attributes.normal;
       for (let i = 0; i < uv.count; i++) { uv.setX(i, (cell + 0.01 + uv.getX(i) * 0.98) / 4); nn.setXYZ(i, 0, 1, 0); } parts.push(p); } return mergeGeometries(parts); };
-  const plantMat = (key, bend) => { const m = new THREE.MeshStandardMaterial({ map: plantTex, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.92 });
+
+  /* ---------- real grass along the verges: branched blades built from geometry, where the rider looks most; the cards take over further off ---------- */
+  const bRand = kit.random(4242), sunUpU = { value: 1 };
+  const backlit = (sh, k) => {                          // grass glows when the low sun is behind it
+    sh.uniforms.uSunDir = { value: SUN }; sh.uniforms.uSunCol = { value: sun.color }; sh.uniforms.uSunUp = sunUpU;
+    sh.vertexShader = 'varying vec3 vBW;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vBW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>');
+    sh.fragmentShader = 'uniform vec3 uSunDir, uSunCol; uniform float uSunUp; varying vec3 vBW;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 vd = normalize(vBW - cameraPosition); totalEmissiveRadiance += diffuseColor.rgb * uSunCol * pow(max(dot(vd, normalize(uSunDir)), 0.0), 5.0) * ${k} * uSunUp; }`); };
+  const bladeVariant = (n, hMin, hMax, straw) => {
+    const P = [], C = [], Nn = [], I = [];
+    const strip = (path, base, tip) => { const s0 = P.length / 3;
+      path.forEach(({ p, s, w, f }, i) => { const t = i / (path.length - 1), c = base.map((v, j) => v + (tip[j] - v) * Math.pow(t, 0.7));
+        P.push(p.x - s.x * w, p.y - s.y * w, p.z - s.z * w, p.x + s.x * w, p.y + s.y * w, p.z + s.z * w); C.push(...c, ...c);
+        const nn = f.clone().multiplyScalar(0.45).add(UP).normalize(); Nn.push(nn.x, nn.y, nn.z, nn.x, nn.y, nn.z);
+        if (i) { const a = s0 + (i - 1) * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }); };
+    const blade = (b, a, h, lean, droop, w0, segs, twist) => { const dir = V(Math.cos(a), 0, Math.sin(a)), path = [];
+      for (let i = 0; i <= segs; i++) { const t = i / segs, p = b.clone().addScaledVector(dir, lean * h * Math.pow(t, 1.7)); p.y += h * (t - droop * t * t * t);
+        const tw = twist * t, s = V(-dir.z * Math.cos(tw), Math.sin(tw) * 0.3, dir.x * Math.cos(tw)).normalize(), tan = dir.clone().multiplyScalar(lean * 1.7 * Math.pow(Math.max(t, 0.05), 0.7)).add(V(0, 1 - 3 * droop * t * t, 0)).normalize();
+        path.push({ p, s, w: w0 * Math.pow(1 - t * 0.97, 0.75), f: new THREE.Vector3().crossVectors(tan, s).normalize().multiplyScalar(1) }); }
+      path.forEach(q => { if (q.f.y < 0) q.f.negate(); }); return path; };
+    const tips = straw ? [[0.32, 0.23, 0.09], [0.26, 0.19, 0.08], [0.20, 0.17, 0.07]] : [[0.11, 0.13, 0.04], [0.15, 0.16, 0.05], [0.24, 0.19, 0.08]];
+    for (let k = 0; k < n; k++) {
+      const r = Math.sqrt(bRand()) * 0.17, ra = bRand() * 6.283, b = V(Math.cos(ra) * r, 0, Math.sin(ra) * r), a = ra + (bRand() - 0.5) * 1.6, h = hMin + bRand() * (hMax - hMin);
+      const tip = tips[(bRand() * 3) | 0], base = [0.035, 0.038, 0.014], w0 = 0.006 + bRand() * 0.005;
+      const main = blade(b, a, h, 0.15 + bRand() * 0.35, 0.08 + bRand() * 0.25, w0, 3, (bRand() - 0.5) * 1.5); strip(main, base, tip);
+      for (let j = 0, nb = (bRand() * 2.6) | 0; j < nb; j++) {          // leaves branching off the stem
+        const t0 = 0.2 + bRand() * 0.4, at = main[Math.round(t0 * 3)].p, la = a + (bRand() < 0.5 ? -1 : 1) * (0.5 + bRand() * 0.9), lh = h * (0.4 + bRand() * 0.35);
+        const leaf = blade(at.clone(), la, lh, 0.5 + bRand() * 0.5, 0.25 + bRand() * 0.35, w0 * 0.85, 2, (bRand() - 0.5) * 1.2);
+        strip(leaf, base.map((v, i) => v + (tip[i] - v) * t0), tip); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setIndex(I); return g; };
+  const plantMat = (key, bend, verge) => { const m = new THREE.MeshStandardMaterial({ map: plantTex, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.92 });
     m.onBeforeCompile = sh => {
       sh.uniforms.uTime = time;
       sh.vertexShader = 'uniform float uTime; varying float vH;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -275,27 +306,28 @@ export default async function build(kit) {
         float gust = 0.55 + 0.45 * sin(uTime * 0.6 + base.x * 0.018 + base.z * 0.011);
         float w = sin(uTime * 1.9 + base.x * 0.35 + base.z * 0.27) * 0.5 + sin(uTime * 3.1 + base.z * 0.5) * 0.25;
         transformed.xz += vec2(w, w * 0.6) * gust * ${bend} * position.y * position.y;
-        transformed.y *= smoothstep(185.0, 130.0, distance(base, cameraPosition));                    // far off, the plants sink into the ground rather than vanish`);
+        transformed.y *= smoothstep(185.0, 130.0, distance(base, cameraPosition))${verge ? ' * smoothstep(28.0, 44.0, distance(base, cameraPosition))' : ''};      // far off, the plants sink into the ground rather than vanish (and verge cards give way to real blades close by)`);
       sh.fragmentShader = 'varying float vH;\n' + noFlip(sh).replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 0.5, vH));');   // darker down in the tuft
+      if (key === 'loch-grass' || key === 'loch-straw' || verge) backlit(sh, '0.6');
     }; m.customProgramCacheKey = () => key; return m; };
-  const kinds = { grass: [cards(0), plantMat('loch-grass', 0.16)], straw: [cards(1), plantMat('loch-straw', 0.2)], heather: [cards(2), plantMat('loch-heather', 0.03)], bracken: [cards(3), plantMat('loch-bracken', 0.08)] };
+  const kinds = { grass: [cards(0), plantMat('loch-grass', 0.16)], straw: [cards(1), plantMat('loch-straw', 0.2)], heather: [cards(2), plantMat('loch-heather', 0.03)], bracken: [cards(3), plantMat('loch-bracken', 0.08)], vgrass: [cards(0), plantMat('loch-vgrass', 0.16, true)], vstraw: [cards(1), plantMat('loch-vstraw', 0.2, true)] };
   const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), UP = V(0, 1, 0), sc = V(1, 1, 1), at = V(0, 0, 0), tint = new THREE.Color();
   const chunks = [], CH = 60;
   for (let s0 = 0; s0 < road.length; s0 += CH) {
-    const lists = { grass: [], straw: [], heather: [], bracken: [] }, centre = road.at(s0 + CH / 2).p.clone();
+    const lists = { grass: [], straw: [], heather: [], bracken: [], vgrass: [], vstraw: [] }, centre = road.at(s0 + CH / 2).p.clone();
     for (let k = 0; k < 12500; k++) {
       const s = s0 + rand() * CH, side = rand() < 0.5 ? -1 : 1, off = TAR + 0.1 + Math.pow(rand(), 1.9) * 70; road.at(s, pose);
       const x = pose.p.x + pose.r.x * side * off + (rand() - 0.5) * 1.5, z = pose.p.z + pose.r.z * side * off + (rand() - 0.5) * 1.5, d = road.near(x, z).d;
       if (d < TAR + 0.1) continue;
       const y = groundY(x, z); if (y < WATER + 1.2) continue;
       const heather = heatherAt(x, z), bracken = brackenAt(x, z), r = rand(), verge = d < VERGE - 0.3;
-      const kind = verge ? (rand() < 0.75 ? 'grass' : 'straw') : r < heather * 0.9 ? 'heather' : r < heather * 0.9 + bracken * 0.85 ? 'bracken' : rand() < strawAt(x, z) * 0.9 + 0.05 ? 'straw' : 'grass';
+      const kind = verge ? (rand() < 0.75 ? 'vgrass' : 'vstraw') : r < heather * 0.9 ? 'heather' : r < heather * 0.9 + bracken * 0.85 ? 'bracken' : rand() < strawAt(x, z) * 0.9 + 0.05 ? 'straw' : 'grass';
       const big = kind === 'bracken' ? 0.9 + rand() * 0.5 : kind === 'heather' ? 0.45 + rand() * 0.35 : verge ? 0.3 + rand() * 0.3 * ss(d, TAR, VERGE) : 0.6 + rand() * 0.6;
       lists[kind].push([x, y - 0.13 * big, z, big, rand() * Math.PI * 2]);      // sunk a little, so the dense foot of each tuft is in the ground
     }
     for (let k = 0; k < 4000; k++) { const s = s0 + rand() * CH, side = rand() < 0.5 ? -1 : 1, off = TAR + 0.05 + rand() * (VERGE + 1.5 - TAR); road.at(s, pose);
       const x = pose.p.x + pose.r.x * side * off, z = pose.p.z + pose.r.z * side * off; if (road.near(x, z).d < TAR + 0.05) continue;
-      { const k = 0.28 + rand() * 0.22; lists[rand() < 0.8 ? 'grass' : 'straw'].push([x, groundY(x, z) - 0.13 * k, z, k, rand() * Math.PI * 2]); } }
+      { const k = 0.28 + rand() * 0.22; lists[rand() < 0.8 ? 'grass' : 'straw'].push([x, groundY(x, z) - 0.13 * k, z, k, rand() * Math.PI * 2]); } }      // a short sward underneath the blades
     for (let k = 0; k < 3500; k++) { const s = s0 + rand() * CH, side = rand() < 0.7 ? 1 : -1, off = 70 + rand() * 110; road.at(s, pose);
       const x = pose.p.x + pose.r.x * side * off + (rand() - 0.5) * 4, z = pose.p.z + pose.r.z * side * off + (rand() - 0.5) * 4, y = height(x, z); if (y < WATER + 1.5) continue;
       const r = rand(), kind = r < heatherAt(x, z) ? 'heather' : r < heatherAt(x, z) + brackenAt(x, z) ? 'bracken' : 'straw';
@@ -307,6 +339,31 @@ export default async function build(kit) {
       im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = kind === 'bracken' || kind === 'heather'; im.layers.set(NEAR); scene.add(im); group.push(im); }
     chunks.push({ centre, group });
   }
+  const bladeKinds = [[13, 0.2, 0.5, false], [11, 0.25, 0.6, false], [15, 0.15, 0.38, false], [12, 0.3, 0.7, true], [10, 0.25, 0.55, true], [14, 0.18, 0.45, false]].map(v => bladeVariant(...v));
+  const bladeMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 });
+  bladeMat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = time;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec3 base = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      float gust = 0.55 + 0.45 * sin(uTime * 0.6 + base.x * 0.018 + base.z * 0.011);
+      float w = sin(uTime * 1.9 + base.x * 0.35 + base.z * 0.27 + position.x * 9.0) * 0.5 + sin(uTime * 3.4 + base.z * 0.5 + position.z * 11.0) * 0.25;
+      transformed.xz += vec2(w, w * 0.6) * gust * 0.5 * position.y * position.y;
+      transformed.y *= smoothstep(46.0, 30.0, distance(base, cameraPosition));`);      // further off, the cards have it
+    sh.fragmentShader = noFlip(sh); backlit(sh, '0.9'); };
+  bladeMat.customProgramCacheKey = () => 'loch-blades';
+  const bladeChunks = [], BCH = 25;
+  for (let s0 = 0; s0 < road.length; s0 += BCH) {
+    const lists = bladeKinds.map(() => []);
+    for (let k = 0; k < 2600; k++) { const s = s0 + bRand() * BCH, side = bRand() < 0.5 ? -1 : 1, off = TAR + 0.05 + Math.pow(bRand(), 1.3) * (VERGE + 2 - TAR); road.at(s, pose);
+      const x = pose.p.x + pose.r.x * side * off, z = pose.p.z + pose.r.z * side * off, d = road.near(x, z).d; if (d < TAR + 0.05) continue;
+      const y = groundY(x, z); if (y < WATER + 1.2) continue;
+      const strawy = strawAt(x, z); let v = (bRand() * 6) | 0; if (bRand() < strawy * 0.7) v = 3 + ((bRand() * 2) | 0);
+      lists[v].push([x, y - 0.02, z, 0.8 + bRand() * 0.5 * ss(d, TAR, VERGE + 1), bRand() * 6.283]); }
+    const group = [];
+    lists.forEach((list, v) => { if (!list.length) return; const im = new THREE.InstancedMesh(bladeKinds[v], bladeMat, list.length);
+      list.forEach(([x, y, z, k, a], i) => { im.setMatrixAt(i, mx.compose(at.set(x, y, z), q.setFromAxisAngle(UP, a), sc.set(k, k * (0.85 + bRand() * 0.3), k))); const c = 0.8 + bRand() * 0.4; im.setColorAt(i, tint.setRGB(c, c, c * (0.95 + bRand() * 0.1))); });
+      im.computeBoundingSphere(); im.receiveShadow = true; im.layers.set(NEAR); im.visible = false; scene.add(im); group.push(im); });
+    bladeChunks.push({ centre: road.at(s0 + BCH / 2).p.clone(), group }); }
 
   /* ---------- trees: groves of Scots pine, and birches turning gold ---------- */
   const leafTex = pine => { const [c, g] = canvas(512, 512);
@@ -548,7 +605,7 @@ export default async function build(kit) {
     sun.color.set(e.sun); sun.intensity = e.si * showerDim; fill.color.set(e.sky); fill.groundColor.set(e.gnd); fill.intensity = e.hi;
     renderer.toneMappingExposure = e.exp; scene.fog.color.set(e.fog);
     lit.material.color.copy(litBase).multiplyScalar(e.lamps); stars.material.uniforms.uOn.value = e.stars; villageLights.material.uniforms.uOn.value = clamp((e.lamps - 0.9) / 1.6, 0, 1.4);
-    clouds.material.uniforms.uDim.value = e.cloud; sunUp = ss(e.elev, -0.6, 1.2);
+    clouds.material.uniforms.uDim.value = e.cloud; sunUp = ss(e.elev, -0.6, 1.2); sunUpU.value = sunUp * e.si / 4.2;
     dusk.material.uniforms.uNight.value = ss(-e.elev, -0.4, 3.2); dusk.material.uniforms.uGlow.value = 1 - ss(-e.elev, 2.0, 7.0);
     if (st.time - lastLook > 3 || st.time < lastLook) { lastLook = st.time;      // and tell the game, so the handlebars and other riders are lit the same
       kit.light({ ...look, sun: lightDir.toArray(), sunColour: e.sun, sunStrength: Math.max(0.15, e.si / 4.2 * 0.85), sky: e.sky, ground: e.gnd, fog: e.fog }); } };
@@ -712,6 +769,7 @@ export default async function build(kit) {
     const sp = sunScreen.copy(camera.position).addScaledVector(SUN, 1000).project(camera), look = camera.getWorldDirection(sunLook).dot(SUN);       // where the sun is on screen
     shafts.uniforms.uSun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); shafts.uniforms.uOn.value = sunUp * ss(look, 0.15, 0.6) * ss(1.6, 1.0, Math.max(Math.abs(sp.x), Math.abs(sp.y)));
     clouds.material.uniforms.uCam.value.copy(camera.position); clouds.position.x = camera.position.x; clouds.position.z = camera.position.z;
-    for (const c of chunks) { const on = c.centre.distanceToSquared(camera.position) < 200 * 200; for (const m of c.group) m.visible = on; }      // plants only near the rider
+    for (const c of chunks) { const on = c.centre.distanceToSquared(camera.position) < 200 * 200; for (const m of c.group) m.visible = on; }
+    for (const c of bladeChunks) { const on = c.centre.distanceToSquared(camera.position) < 58 * 58; for (const m of c.group) m.visible = on; }      // plants only near the rider
   });
 }
