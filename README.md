@@ -66,3 +66,9 @@ Anyone can make their own place to ride, with their own AI, from the world kit (
 `?journey=highlands` (Course → Highland journey) is one road of about 100 km, ridden over several days: along a sea loch, up a pass with switchbacks, over the moor, down through a pinewood, along a glen with its river, round the coast road and down to a harbour village. It is a world like the ones the kit makes (`journeys/highlands/world.js`, its textures and `files.json`), loaded from the site rather than from your computer, and run in the same sandbox.
 
 The world exports its route (open, not a loop) and `journey` (its name and stages). The game keeps your place in this browser and starts each ride there, shows the day, the distance and the stage at the top, announces each stage, and at the end you arrive at the harbour wall. The road is far too long to build at once, so the world builds the ground in 240 m tiles around you and everything along the road in 200 m pieces just ahead, and clears them behind.
+
+## The downhill challenge
+
+`?challenge=downhill` (Course → Downhill challenge) is a climb with hairpins to a high pass and a long descent, where the rider steers. Add `&from=top` to start at the summit. The road is a world in `challenges/downhill/` (made from the Highland journey's world, with a road of its own, chevron boards on the tight bends, and banners at the summit and the finish).
+
+On this road the game keeps track of where you are across the road and which way you are pointing. You can only turn as tightly as the tyres grip (about 0.85 g, less while braking), so a bend taken too fast carries you wide, and more than 5.6 m from the middle you come off. Gravity counts in full downhill, with no automatic braking. The climb, the descent and your best times are kept in the browser.
