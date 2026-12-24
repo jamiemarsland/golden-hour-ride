@@ -60,3 +60,9 @@ The MIT licence covers the code only. The course data in `assets/leckhampton.js`
 
 Anyone can make their own place to ride, with their own AI, from the world kit (`world-kit/`, published at `/world-kit/`): `KIT.md` is written for the AI, `starter/world.js` is a working world to start from, and `example/` is a world an AI made from the kit alone. The rider opens the folder in the game (Course → Your worlds…). `my-worlds.js` keeps it in their browser and nowhere else; `world-sandbox.js` runs it in a sandboxed frame underneath the ride (no address of its own, and its own rules allow no network but the 3D library), telling it only where the rider is and which way they look. The ride keeps the trainer, workouts, laps and numbers, and draws the handlebars on top.
 
+
+## The Highland journey
+
+`?journey=highlands` (Course → Highland journey) is one road of about 100 km, ridden over several days: along a sea loch, up a pass with switchbacks, over the moor, down through a pinewood, along a glen with its river, round the coast road and down to a harbour village. It is a world like the ones the kit makes (`journeys/highlands/world.js`, its textures and `files.json`), loaded from the site rather than from your computer, and run in the same sandbox.
+
+The world exports its route (open, not a loop) and `journey` (its name and stages). The game keeps your place in this browser and starts each ride there, shows the day, the distance and the stage at the top, announces each stage, and at the end you arrive at the harbour wall. The road is far too long to build at once, so the world builds the ground in 240 m tiles around you and everything along the road in 200 m pieces just ahead, and clears them behind.

@@ -47,7 +47,8 @@ addEventListener('message', async e => {
     if (!files['world.js']) { say({ t: 'error', message: 'There is no world.js in this folder.' }); return; }
     world = await import(js('world.js'));
     const route = Array.isArray(world.route) ? world.route.map(p => Array.isArray(p) ? p.map(Number) : [Number(p.x), Number(p.y), Number(p.z)]) : null;
-    say({ t: 'hello', name: String(world.name || ''), route, look: world.look || null });
+    let journey = null; try { journey = world.journey ? JSON.parse(JSON.stringify(world.journey)) : null; } catch (e) {}
+    say({ t: 'hello', name: String(world.name || ''), route, look: world.look || null, journey });
   }
   if (m.t === 'init') build(m);
   if (m.t === 'frame') frame = m;
@@ -68,7 +69,7 @@ async function build(m) {
   const near = (x, z) => { let best = 1e18, bi = 0; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const i of grid.get(key(x + dx * CELL, z + dz * CELL)) || []) { const d = (points[i].x - x) ** 2 + (points[i].z - z) ** 2; if (d < best) { best = d; bi = i; } }
     if (best === 1e18) for (let i = 0; i < N; i += 4) { const d = (points[i].x - x) ** 2 + (points[i].z - z) ** 2; if (d < best) { best = d; bi = i; } }
     const p = points[bi], t = tang[bi], side = Math.sign((x - p.x) * -t.z + (z - p.z) * t.x) || 1; return { d: Math.sqrt(best), s: bi / N * LEN, y: p.y, side }; };
-  const state = { s: 0, lap: 0, speed: 0, time: 0, dt: 0, gradient: 0 };
+  const state = { s: +m.s || 0, lap: 0, speed: 0, time: 0, dt: 0, gradient: 0 };      // s: where the rider begins (a journey picks up where the last ride stopped)
   const kit = { THREE, scene, camera, renderer, state, version: ${KIT_VERSION},
     road: { points, length: LEN, at, near, lane: m.lane, width: 7 },
     file: fileUrl,
@@ -108,7 +109,7 @@ export async function build({ THREE, scene, camera, renderer, files, onError, on
   box.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;pointer-events:none;z-index:-1';      // under everything, the ride's see-through picture and its buttons on top
   document.body.prepend(box);
   document.body.style.background = 'transparent';      // (the page's own dark background stays behind it, on the html)
-  const me = { road: null, route: null, name: '', look: null, busy: true, view: NaN, looked: false, box, error: null, built: false };
+  const me = { road: null, route: null, journey: null, name: '', look: null, busy: true, view: NaN, looked: false, box, error: null, built: false };
   let hello = null, ready = () => {}, helloed = null, init = null;
   addEventListener('message', e => {
     if (e.source !== box.contentWindow) return;
@@ -117,7 +118,9 @@ export async function build({ THREE, scene, camera, renderer, files, onError, on
       hello = m; me.name = clip(m.name, 40) || me.name;
       const r = Array.isArray(m.route) && m.route.length >= 8 && m.route.length <= MAX_ROUTE && m.route.every(p => Array.isArray(p) && p.length === 3 && p.every(num) && Math.abs(p[0]) < 3e4 && Math.abs(p[2]) < 3e4 && Math.abs(p[1]) < 9000) ? m.route : null;
       if (m.route && !r) onError('The route in world.js was not used: it needs 8 or more points, each [x, height, z] in metres, within 30 km of the middle. The ride uses its own road instead.');
-      me.route = r; setLook(m.look); ready();
+      me.route = r; setLook(m.look);
+      const j = m.journey; me.journey = r && j && typeof j === 'object' && Array.isArray(j.stages) ? { name: clip(j.name, 60), stages: j.stages.slice(0, 40).filter(x => x && num(x.at) && x.at >= 0).map(x => ({ at: +x.at, name: clip(x.name, 50), note: clip(x.note, 120) })) } : null;      // a journey: a long road ridden over several days
+      ready();
     }
     if (m.t === 'look') setLook(m.look);
     if (m.t === 'built') { me.busy = false; me.built = true; calm(false); }
@@ -152,8 +155,8 @@ export async function build({ THREE, scene, camera, renderer, files, onError, on
   };
 
   const q = new THREE.Quaternion(), p = new THREE.Vector3();
-  me.setRoad = (P, LEN, lane) => { const a = new Float32Array(P.length * 3); P.forEach((v, i) => { a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; });
-    init = { t: 'init', road: a, length: LEN, lane, fov: camera.fov }; if (hello && !me.error) send({ ...init, road: a.slice(0) }); else me.busy = false; };
+  me.setRoad = (P, LEN, lane, start = 0) => { const a = new Float32Array(P.length * 3); P.forEach((v, i) => { a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; });
+    init = { t: 'init', road: a, length: LEN, lane, fov: camera.fov, s: +start || 0 }; if (hello && !me.error) send({ ...init, road: a.slice(0) }); else me.busy = false; };
   me.step = (dt, lap, v, s, time, grade) => { camera.updateMatrixWorld(); camera.getWorldPosition(p); camera.getWorldQuaternion(q);
     send({ t: 'frame', p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], fov: camera.fov, s, lap, v, time, grade }); };
   me.render = () => { renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); };

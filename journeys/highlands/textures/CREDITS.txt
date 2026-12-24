@@ -1,0 +1,6 @@
+Photo-scanned textures from Poly Haven (https://polyhaven.com), released under CC0 (public domain).
+wall:   Stacked Stone Wall   https://polyhaven.com/a/stacked_stone_wall
+rock:   Mossy Rock           https://polyhaven.com/a/mossy_rock
+bark:   Pine Bark            https://polyhaven.com/a/pine_bark
+road:   Asphalt 02           https://polyhaven.com/a/asphalt_02
+ground: Sparse Grass         https://polyhaven.com/a/sparse_grass
