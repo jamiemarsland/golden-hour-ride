@@ -51,6 +51,12 @@
     border-radius: 999px; padding: 7px 13px; cursor: pointer; backdrop-filter: blur(6px); white-space: nowrap; }
   #place button:hover, #ctl button:hover { background: rgba(20,16,12,.7); }
   #place button.on, #ctl button.on { background: rgba(255,255,255,.3); border-color: #fff; }
+  /* While you ride and leave the mouse alone, the buttons fade away. The settings cog stays, faintly, so you know where they went:
+     move the mouse or tap the screen and they all come back. */
+  #place, #ctl > * { transition: opacity .35s, background-color .35s, border-color .35s; }
+  body.nocursor #place, body.nocursor #ctl > :not(#menubtn) { opacity: 0; pointer-events: none; transition-duration: 1.2s; }
+  body.nocursor #menubtn { opacity: .45; background: transparent; border-color: transparent; transition-duration: 1.2s; }
+  body.nocursor:has(#place :focus-visible, #ctl :focus-visible) #place, body.nocursor:has(#place :focus-visible, #ctl :focus-visible) #ctl > * { opacity: 1; pointer-events: auto; }
   /* Devices: how you are connected. One chip with a dot per device, opening a panel with a line and a button for each. */
   .dd { display: inline-block; box-sizing: border-box; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; border: 1px solid rgba(255,255,255,.6); vertical-align: 1px; }
   .dd.ok { background: #6fd6ae; border-color: #6fd6ae; } .dd.warn { background: #ffb347; border-color: #ffb347; }
@@ -173,7 +179,7 @@
   #help dt { opacity: .7; white-space: nowrap; } #help dd { margin: 0; }
   #help kbd { font: inherit; padding: 0 5px; border: 1px solid rgba(255,255,255,.35); border-radius: 5px; }
   #help button { margin-top: 14px; font: inherit; font-size: 11px; color: #fff; background: none; border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
-  #h-pacer b { color: #ffcf8f; }
+  #h-pacer b { color: rgba(255,255,255,.85); } #h-pacer.lead b { color: #ffcf8f; }
   #h-ghost b { color: #cfe4ff; }
   #lapbar { position: fixed; left: 0; right: 0; top: 0; height: 3px; background: rgba(255,255,255,.2); pointer-events: none; }
   #lapbar i { position: absolute; inset: 0; background: rgba(255,255,255,.75); transform-origin: 0 50%; transform: scaleX(0); }
@@ -277,7 +283,7 @@
   <div id="h-ghost" hidden><b id="h-ggap">0 s</b><span>ghost</span></div>
 </div>
 <div id="place"><button id="course" title="Choose where to ride. Changing place reloads the ride." aria-expanded="false">Course</button>
-  <div id="places" hidden><button data-p="alps">Alps</button><button data-p="xmas">Alps at Christmas</button><button data-p="presents">Present Run 🎁</button><button data-p="coast">Atlantic Coast</button><button data-p="alpine-pass">Alpine Pass</button><button data-p="alpine-winter">Alpine Pass, winter evening</button><button data-p="lakeside">Lakeside Pass</button><button data-p="leckhampton">Leckhampton Hill</button><button data-p="seasons">The Four Seasons</button><button data-p="port">Night Shift</button></div>
+  <div id="places" hidden><button data-p="alps">Alps</button><button data-p="xmas">Alps at Christmas</button><button data-p="presents">Present Run 🎁</button><button data-p="coast">Atlantic Coast</button><button data-p="alpine-pass">Alpine Pass</button><button data-p="alpine-winter">Alpine Pass, winter evening</button><button data-p="lakeside">Lakeside Pass</button><button data-p="leckhampton">Leckhampton Hill</button><button data-p="seasons">The Four Seasons</button><button data-p="port">Night Shift</button><button data-p="worlds" title="Worlds you or your AI made with the world kit. They stay on this computer.">Your worlds…</button></div>
 </div>
 <div id="newcourse" hidden role="status"><small>New course</small><b id="nc-name"></b><span id="nc-text"></span><div><button id="nc-go">Ride it</button><button id="nc-later">Later</button></div></div>
 <div id="ctl">
@@ -299,7 +305,7 @@
     <div class="fold">
       <button class="row" aria-expanded="false"><span class="k" id="pacerk">Pacer</span><span class="right"><span class="v" id="pacerv">Off</span><span class="chev"></span></span></button>
       <div class="inner">
-        <div class="row" title="A computer rider who holds a set power on your road, obeying the same hills you do. The number at the bottom is the gap: minus when they are ahead of you, plus when you are ahead."><span class="k">Ride with a pacer</span><button class="switch" id="pacer" role="switch" aria-checked="false" aria-label="Pacer"></button></div>
+        <div class="row" title="A computer rider who holds a set power on your road, obeying the same hills you do. The gap shows at the bottom left: how many seconds apart you are, and whether you are ahead or behind."><span class="k">Ride with a pacer</span><button class="switch" id="pacer" role="switch" aria-checked="false" aria-label="Pacer"></button></div>
         <div id="pacermore" hidden>
           <div class="row"><span class="k">Their power</span><span class="stepper"><button id="pless" aria-label="Pacer easier">−</button><output id="pwatts">180 W</output><button id="pmore" aria-label="Pacer harder">+</button></span></div>
           <div class="stack" title="They wait: the pacer eases off when you fall more than 20 seconds behind. They ride on: they leave you."><span class="k">If you drop behind</span><div class="seg" id="pwait"><button data-wait="1" class="on">They wait</button><button data-wait="0">They ride on</button></div></div>
@@ -364,6 +370,8 @@
   <p>Click <b>Connect bike</b> at the top right, connect your trainer and pedal. It needs Chrome or Edge. With no trainer, set your power with the slider in the menu.</p>
   <h3>Workouts</h3>
   <p>Press <b>Workouts</b>, set your FTP and choose one, or open your own .zwo, .erg or .mrc file. A smart trainer holds each target for you, so you only keep the pedals turning. If your legs stall it eases off until you spin up again. The gear keys make the whole workout 2 % easier or harder.</p>
+  <h3>Your worlds</h3>
+  <p>Make your own place to ride with your own AI and the <a href="world-kit/" target="_blank" rel="noopener" style="color:#ffcf8f">world kit</a>, then open its folder from <b>Course → Your worlds…</b>. It stays on this computer, walled off from everything else. In Chrome and Edge it reloads by itself when you change it.</p>
   <h3>Ride together</h3>
   <p>Press <b>Ride together</b>, start a group ride and send your friends the link: up to eight can ride the same road. <b>Keep us together</b> moves the group at its average speed, so nobody is left behind, and each of you can still do your own workout.</p>
   <h3>Say it</h3>
@@ -389,6 +397,8 @@
   </dl>
   <h3>Gears and hills</h3>
   <p>Both need a smart trainer. A gear changes how hard the pedals feel. Hills sets how much of each slope you feel: 50 % makes a 10 % climb pedal like 5 %.</p>
+  <h3>Gaps</h3>
+  <p>The pacer, the ghost and the lap target each show a number and the words under it: the number is how many seconds apart you are, and the words say whether you are ahead or behind. Gold means you are ahead.</p>
   <h3>Ghost</h3>
   <p>Ride a course for five minutes or more and stop, and your fastest ride there is kept. Turn on <b>Ghost</b> in Settings to race it: a see-through rider sets off beside you and rides it again.</p>
   <h3>Lap target</h3>
@@ -459,7 +469,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as WK from './workouts.js?v=1';
-import { createTogether } from './together.js?v=2';
+import { createTogether } from './together.js?v=3';
 
 const V3 = THREE.Vector3;
 const $ = id => document.getElementById(id);
@@ -504,7 +514,7 @@ const imgTex = (img, srgb) => {
 };
 
 /* ---------- renderer ---------- */
-const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance', alpha: !!new URLSearchParams(location.search).get('world') });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -561,7 +571,11 @@ const COAST = new URLSearchParams(location.search).get('theme') === 'coast' && n
 // ?theme=alpine-winter: the same loop on a winter evening, under snow: a lamplit village by the start (alpine-village.js), lanterns up the bends, a fire at the hut.
 const GRAVEL = ['alpine-pass', 'alpine-winter'].includes(new URLSearchParams(location.search).get('theme')) && new URLSearchParams(location.search).get('course') !== 'leckhampton';
 const EVENING = GRAVEL && new URLSearchParams(location.search).get('theme') === 'alpine-winter';
-const PASS = GRAVEL || (new URLSearchParams(location.search).get('theme') === 'lakeside' && new URLSearchParams(location.search).get('course') !== 'leckhampton');
+// ?world=<id>: one of your own worlds (world-sandbox.js, my-worlds.js), made with the world kit and kept in this browser. Like the two
+// Passes it brings its own ground, sky and light, but it is drawn in a walled-off frame underneath the ride, which draws the handlebars on top.
+const USERW = /^[a-z0-9]{4,12}$/.test(new URLSearchParams(location.search).get('world') || '') ? new URLSearchParams(location.search).get('world') : null;
+const LAKESIDE = !USERW && new URLSearchParams(location.search).get('theme') === 'lakeside' && new URLSearchParams(location.search).get('course') !== 'leckhampton';
+const PASS = GRAVEL || LAKESIDE || !!USERW;
 const coastR = a => 640 + 95 * Math.sin(3 * a + 0.6) + 70 * Math.sin(5 * a + 2.1) + 34 * Math.sin(9 * a + 1), coastY = a => 76 + 24 * Math.sin(2 * a + 1) + 5 * Math.sin(4 * a + 0.5) + 3 * Math.sin(7 * a);
 const LIGHTS = [0.55, 3.6].map(a => ({ x: Math.cos(a) * (coastR(a) + 300), z: Math.sin(a) * (coastR(a) + 300) }));      // two lighthouses, each on its own rock off the headlands
 const SEASON = COTS ? 1.5001 : (v => v !== null && !XMAS && !ALPINE && !PORT && !COAST && !PASS && new URLSearchParams(location.search).get('course') !== 'leckhampton'
@@ -616,10 +630,11 @@ scene.add(hemi);
 
 /* ---------- course: the invented valley, or a real road built from survey data ---------- */
 const COURSE = new URLSearchParams(location.search).get('course') === 'leckhampton' ? 'leckhampton' : 'valley';
-const YEARLANE = !!SEASON && !COTS, RIDE_ID = YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : EVENING ? 'alpine-winter' : GRAVEL ? 'alpine-pass' : PASS ? 'lakeside' : COURSE;
+const YEARLANE = !!SEASON && !COTS, RIDE_ID = YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : EVENING ? 'alpine-winter' : GRAVEL ? 'alpine-pass' : USERW ? 'world-' + USERW : PASS ? 'lakeside' : COURSE;
 if (COAST) $('loadmsg').textContent = 'Building the headland…';
 if (PORT) $('loadmsg').textContent = 'Opening the gate…';
-if (PASS) $('loadmsg').textContent = EVENING ? 'Lighting the lanterns…' : GRAVEL ? 'Carving the mountain…' : 'Finding the pass…';
+if (USERW) $('loadmsg').textContent = 'Opening your world…';
+else if (PASS) $('loadmsg').textContent = EVENING ? 'Lighting the lanterns…' : GRAVEL ? 'Carving the mountain…' : 'Finding the pass…';
 if (YEARLANE) $('loadmsg').textContent = 'Building the lane…';      // The Four Seasons: built like the valley, but its own place for laps, ghost and log
 // Scenery mode (?scenery): the ride drifts along on its own at a gentle pace with nothing on screen and the weather
 // slowly changing, for leaving on in the background. ?scenery=nobars also hides the handlebars.
@@ -646,13 +661,13 @@ if (COURSE !== 'valley') {
 // Place is where you ride, season is what the land looks like, weather is the sky on top. Place and season are built
 // when the page loads, so choosing either reloads; weather changes at once. Christmas is a course of its own: the Alps at Christmas.
 {
-  const PLACE = real ? 'leckhampton' : YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : EVENING ? 'alpine-winter' : GRAVEL ? 'alpine-pass' : PASS ? 'lakeside' : GAME ? 'presents' : XMAS ? 'xmas' : 'alps', list = $('places');
+  const PLACE = real ? 'leckhampton' : YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : EVENING ? 'alpine-winter' : GRAVEL ? 'alpine-pass' : USERW ? 'worlds' : PASS ? 'lakeside' : GAME ? 'presents' : XMAS ? 'xmas' : 'alps', list = $('places');
   const go = (place, look) => { location.search = place === 'port' ? '?theme=port' : place === 'coast' ? '?theme=coast' : place === 'alpine-pass' ? '?theme=alpine-pass' : place === 'alpine-winter' ? '?theme=alpine-winter' : place === 'lakeside' ? '?theme=lakeside' : place === 'leckhampton' ? '?course=leckhampton' : place === 'seasons' ? '?season=' + (look in YEAR ? look : 'autumn') : place === 'xmas' ? '?theme=christmas' : place === 'presents' ? '?theme=christmas&game=presents' : ''; };
   const YEAR = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
   if (!PORT) list.querySelector('[data-p="port"]').remove();      // Night Shift is put away for now: not offered, though ?theme=port still opens it
   for (const b of list.children) {
     if (b.dataset.p === PLACE) { b.classList.add('on'); $('course').textContent = b.textContent + ' ▾'; }
-    b.addEventListener('click', () => { if (b.dataset.p === PLACE) list.hidden = true; else go(b.dataset.p, 'autumn'); });   // the lane always begins in autumn, like the film
+    b.addEventListener('click', () => { if (b.dataset.p === 'worlds') { list.hidden = true; if (window.openWorlds) window.openWorlds(); } else if (b.dataset.p === PLACE) list.hidden = true; else go(b.dataset.p, 'autumn'); });   // the lane always begins in autumn, like the film
   }
   $('course').addEventListener('click', () => { list.hidden = !list.hidden; $('course').setAttribute('aria-expanded', !list.hidden); });
   if (PLACE === 'port') $('wx').hidden = true;            // the port has one weather: a wet night
@@ -769,13 +784,18 @@ const alpR = a => { const v = alpV(a); return (650 + 70 * Math.sin(a * 3 + 0.6) 
 const alpY = a => { const v = alpV(a); return (150 + 12 * Math.sin(a * 3 + 1)) * (1 - v) + (54 + 2.5 * Math.sin(a * 4)) * v; };
 
 /* ---------- Lakeside Pass and the Alpine Pass: each its own world, with its own sky, light and film look ---------- */
-const passW = PASS ? await (await import(GRAVEL ? './alpine-world.js?v=5' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING }) : null;
+// your own world: its files come from this browser's store, and it runs in the sandbox. If it has gone, back to the Alps.
+const myWorlds = USERW ? await import('./my-worlds.js?v=1') : null, myWorld = USERW ? await myWorlds.get(USERW).catch(() => null) : null;
+if (USERW && !myWorld) { location.replace(location.pathname); await new Promise(() => {}); }
+const worldErr = [], worldErrSay = t => { worldErr.push(t); if (window.worldErr) window.worldErr(t); };
+const passW = USERW ? await (await import('./world-sandbox.js?v=1')).build({ THREE, scene, camera, renderer, files: myWorld.files, onError: worldErrSay, onLook: l => { if (window.worldLook) window.worldLook(l); } })
+  : PASS ? await (await import(GRAVEL ? './alpine-world.js?v=5' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING }) : null;
 if (PASS) addEventListener('resize', () => passW.resize());
 
 /* ---------- the road line ---------- */
 const ctrl = [];
-if (PASS) for (const [x, y, z] of passW.road) ctrl.push(new V3(x, y, z));
-else if (real) for (const p of real.road) ctrl.push(new V3(p[0], p[1], p[2]));
+if (PASS && passW.road) for (const [x, y, z] of passW.road) ctrl.push(new V3(x, y, z));
+else if (real && !USERW) for (const p of real.road) ctrl.push(new V3(p[0], p[1], p[2]));
 else if (COAST) for (let i = 0; i < 60; i++) { const a = i / 60 * Math.PI * 2; ctrl.push(new V3(Math.cos(a) * coastR(a), coastY(a), Math.sin(a) * coastR(a))); }      // ridden with the sea on your left
 else if (PORT) for (let i = 0, n = Math.round(portAt.LAP / 3.5); i < n; i++) { const p = portAt(i / n * portAt.LAP); ctrl.push(new V3(p.x, 0, p.z)); }
 else if (ALPINE) for (let i = 0; i < 46; i++) {        // a balcony road cut into the flank of a mountain, high above the valley
@@ -2772,6 +2792,11 @@ if (COAST) { document.querySelectorAll('#wx button').forEach(b => b.remove()); $
 if (PORT) { document.querySelectorAll('#wx button').forEach(b => b.remove()); setWeather('port', true); scene.environment = null; sky.visible = false; dome.visible = false; sun.castShadow = false; }
 if (PASS) { document.querySelectorAll('#wx button').forEach(b => b.remove()); $('wx').hidden = true; scene.environment = null; scene.fog = null; sky.visible = false; dome.visible = false;   // its own sky, sun and haze
   sun.castShadow = false; sun.intensity = 0; hemi.intensity = 0; }
+if (USERW) {
+  const lookOf = l => { l = l || {}; if (l.sun) sunDir.set(...l.sun).normalize(); sun.color.set(l.sunColour || '#ffffff'); sun.intensity = 9 * (l.sunStrength ?? 1); hemi.color.set(l.sky || '#a9b8ee'); hemi.groundColor.set(l.ground || '#6b563a'); hemi.intensity = 2 * Math.max(0.25, l.sunStrength ?? 1);
+    scene.fog = l.fog && l.fogDensity ? new THREE.FogExp2(l.fog, l.fogDensity) : null; };
+  lookOf(passW.look); window.worldLook = lookOf;
+}
 let stepSeason = null;
 if (SEASON) {
   WEATHER.spring = { ...WEATHER.golden, sun: 9, sunCol: [1, 0.86, 0.68], hemi: 3.3, fog: 0.001, dome: 0.3, domeZ: grey(0.3, 0.45, 0.8), mote: 1.3, rays: 1.7, expo: 0.41 };
@@ -2845,11 +2870,12 @@ if (COTS) {
 }
 addEventListener('keydown', e => { const b = document.querySelectorAll('#wx button')[+e.key - 1]; if (b) setWeather(b.dataset.w); });   // number keys follow the buttons, left to right
 
-// The pointer gets out of the way: once you are riding and the mouse has been still for three seconds it hides, and any movement brings it back.
+// The pointer and the buttons get out of the way: once you are riding and the mouse has been still for three seconds they hide
+// (all but a faint settings cog), and any movement, a tap or a key brings them back.
 { let still = null;
-  const idle = () => { if (st.v > 1 && !st.stopped && !document.querySelector('#menu:not([hidden]), #devices:not([hidden]), #help:not([hidden]), #places:not([hidden]), #log:not([hidden]), #grp:not([hidden])')) document.body.classList.add('nocursor'); else still = setTimeout(idle, 3000); };
+  const idle = () => { if (st.v > 1 && !st.stopped && !document.querySelector('#menu:not([hidden]), #devices:not([hidden]), #help:not([hidden]), #places:not([hidden]), #log:not([hidden]), #grp:not([hidden]), #workouts:not([hidden]), #done:not([hidden])')) document.body.classList.add('nocursor'); else still = setTimeout(idle, 3000); };
   const moved = e => { if (e.type === 'mousemove' && !e.movementX && !e.movementY) return; document.body.classList.remove('nocursor'); clearTimeout(still); still = setTimeout(idle, 3000); };
-  addEventListener('mousemove', moved); addEventListener('mousedown', moved); still = setTimeout(idle, 3000);
+  addEventListener('mousemove', moved); addEventListener('pointerdown', moved); addEventListener('keydown', moved); still = setTimeout(idle, 3000);
 }
 
 /* ---------- cockpit ---------- */
@@ -3559,7 +3585,7 @@ ${laps}
 st.rideFile = rideFile;                                    // for testing
 const rideFileName = () => { const d = new Date(st.track[0][0]), two = n => String(n).padStart(2, '0'); return `golden-hour-ride-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.tcx`; };
 st.rideFile = () => st.track.length < 2 ? null : { name: rideFileName(), text: rideFile() };   // for the phone remote, which can fetch the file
-st.place = real ? 'Leckhampton Hill' : YEARLANE ? 'The Four Seasons' : COAST ? 'Atlantic Coast' : EVENING ? 'Alpine Pass, winter evening' : GRAVEL ? 'Alpine Pass' : PASS ? 'Lakeside Pass' : PORT ? 'Night Shift' : XMAS ? 'Alps at Christmas' : 'Alps';
+st.place = USERW ? passW.name || myWorld.name || 'Your world' : real ? 'Leckhampton Hill' : YEARLANE ? 'The Four Seasons' : COAST ? 'Atlantic Coast' : EVENING ? 'Alpine Pass, winter evening' : GRAVEL ? 'Alpine Pass' : PASS ? 'Lakeside Pass' : PORT ? 'Night Shift' : XMAS ? 'Alps at Christmas' : 'Alps';
 $('tcx').addEventListener('click', () => {
   if (st.track.length < 2) return;
   const a = document.createElement('a');
@@ -4537,6 +4563,7 @@ const sndBuf = name => snd.bufs[name] ||= fetch(`assets/sound/${name}.mp3`).then
 const WORLD = XMAS || SEASON || ALPINE || PORT ? { bed: null, at: [] }
   : EVENING ? { bed: ['season-winter', 0.3], at: [['stream', 0.979, -1, 9, 110, 0.5], ['stream', 0.008, -1, 4, 70, 0.45], ['church', 0.9916, -1, 44, 560, 0.75]] }      // a still, cold evening: the stream through the village and the bell above it
   : GRAVEL ? { bed: ['pines', 0.3], at: [['cowbells', 0.045, -1, 60, 330, 0.7], ['church', 0.993, -1, 34, 480, 0.6], ['birds', 0.13, 1, 30, 260, 0.4], ['cowbells', 0.4, -1, 80, 300, 0.45], ['birds', 0.78, 1, 30, 300, 0.35]] }      // cows in the valley and up on the high pasture, the chapel bell at the start, birds in the woods
+  : USERW ? ({ birds: { bed: ['birds', 0.5], at: [] }, pines: { bed: ['pines', 0.35], at: [] }, sea: { bed: ['sea', 1], at: [] }, winter: { bed: ['season-winter', 0.3], at: [] }, none: { bed: null, at: [] } })[(passW.look && passW.look.sounds) || 'birds']
   : PASS ? { bed: ['pines', 0.35], at: [['stream', 0.02, -1, 14, 120, 0.45], ['birds', 0.25, 1, 30, 220, 0.4]] }      // wind in the pines; water by the boathouse; birds on the climb
   : COAST ? { bed: ['sea', 1], at: [] }      // a recording of surf on rocks, heard from the clifftop
   : real ? { bed: ['skylark', 0.15], at: [['church', 0.04, -1, 320, 620, 1]] }
@@ -4777,10 +4804,11 @@ function buildRider(who, ghost) {
   who.pedal();
 }
 buildRider(pacer, false);
-const gapText = () => {                                    // seconds between you: minus when they are ahead, plus when you are
-  const t = Math.round(Math.abs(pacer.secs)); if (!t) return '0 s';
-  return (pacer.secs > 0 ? '−' : '+') + (t < 100 ? t + ' s' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
-};
+// The gap to the pacer or the ghost: the number is how far apart you are, and the words under it say which side of them you are.
+// (It was once a plus or minus, which nobody could read the right way round.)
+const gapNum = secs => { const t = Math.round(Math.abs(secs)); return !t ? '—' : t < 100 ? t + ' s' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const gapSide = (secs, who) => !Math.round(secs) ? 'level with ' + who : secs > 0 ? 'behind ' + who : 'ahead of ' + who;
+const gapText = () => gapNum(pacer.secs);
 const foldLabel = () => { $('pacerv').textContent = [pacer.on ? pacer.watts + ' W' : '', st.ghostOn && st.ghostOn() ? 'Ghost' : ''].filter(Boolean).join(' · ') || 'Off'; };
 const pacerLabel = () => { $('h-pw2').textContent = 'pacer · ' + pacer.watts + ' W'; $('pacer').setAttribute('aria-checked', pacer.on); $('pacermore').hidden = !pacer.on; $('pwatts').textContent = pacer.watts + ' W'; foldLabel(); };
 const setPacer = on => {
@@ -4871,11 +4899,7 @@ $('ghost').addEventListener('click', () => setGhost(!ghost.on));
 ghostLabel();
 st.ghost = ghost; st.setGhost = setGhost; st.keepGhost = keepGhost; st.trace = trace;   // for testing
 st.ghostReset = () => { trace.length = 0; traceId = new Date().toISOString(); if (ghost.on) setGhost(true); };
-const ghostGapText = () => {                               // as the pacer's gap: minus when the ghost is ahead
-  if (ghost.done) return 'done';
-  const t = Math.round(Math.abs(ghost.secs)); if (!t) return '0 s';
-  return (ghost.secs > 0 ? '−' : '+') + (t < 100 ? t + ' s' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
-};
+const ghostGapText = () => ghost.done ? '—' : gapNum(ghost.secs);
 st.ghostResult = () => {
   if (!ghost.on || st.time - ghost.t0 < 30) return '';
   if (ghost.done) return 'You outlasted your ghost: its ride was shorter than yours';
@@ -4898,7 +4922,7 @@ function stepGhost(dt) {
 /* ---------- birds: a small flock wheeling over the road ahead, now and then a skein of geese crossing the sky far off,
    and a few small birds startled up from the verge as you come past. Dark shapes with wings that beat and glide. They go to
    roost after dark on Lakeside Pass, and stay away from Night Shift and the Christmas game. ---------- */
-const birdStep = PORT || GAME ? null : (() => {
+const birdStep = PORT || GAME || USERW ? null : (() => {
   const N = 30, wingU = { value: 0 };
   // one bird, facing +z: a slim body, a tail, and two long wings swept back, each made of an inner and an outer part
   const P = [], W = [], I = [], v = (x, y, z, w = 0) => { P.push(x, y, z); W.push(w); return P.length / 3 - 1; };
@@ -5080,9 +5104,11 @@ function stepLap(dt) {
   if (show && (lap.gapT = (lap.gapT || 0) - dt) <= 0) {
     lap.gapT = 1;
     const T = targetTable(), gap = T ? timeAt(T, p) - lap.t : null, quiet = gap === null || lap.t < 20 || gap < -60, n = quiet ? 0 : Math.round(gap);
-    $('lg-n').textContent = quiet ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + ' s';
+    // the number is only the gap; the words under it say which side of it you are, as the pacer's and the ghost's do
+    const name = targetName(); lap.word = quiet ? '' : n > 0 ? 'ahead of ' + name : n < 0 ? 'behind ' + name : 'level with ' + name;
+    $('lg-n').textContent = quiet || !n ? '—' : Math.abs(n) + ' s';
     lg.classList.toggle('gold', !quiet && n >= 0);
-    const name = targetName(); $('lg-l').textContent = name[0].toUpperCase() + name.slice(1);
+    $('lg-l').textContent = lap.word || name[0].toUpperCase() + name.slice(1);
     $('lg-t').textContent = `Lap ${lap.n} · ${clockTime(lap.t)}`;
     if (!gaze.yaw && !gaze.pitch) { hudEdge.set(0.24, 0.03, -0.11); rig.localToWorld(hudEdge).project(camera);            // never over the right-hand hood: in a narrow window it moves up above the bars
     lg.classList.toggle('high', innerWidth - 30 - (hudEdge.x * 0.5 + 0.5) * innerWidth < 150); }
@@ -5191,7 +5217,7 @@ const SCENE_PLAN = SEASON ? [['golden', 1e9]] : ALPINE ? [['alpine', 260], ['sno
   const NEW = [
     { id: 'alpine-winter', p: 'alpine-winter', name: 'Alpine Pass, winter evening', text: 'The same climb under snow at dusk. A lamplit village, lanterns up every bend, and a fire burning at the top.', go: '?theme=alpine-winter', here: EVENING },
     { id: 'alpine-pass', p: 'alpine-pass', name: 'Alpine Pass', text: 'A gravel track over a mountain at sunrise. Eight hairpins, first snow at the top, golden larches on the way down.', go: '?theme=alpine-pass', here: GRAVEL && !EVENING },
-    { id: 'lakeside', p: 'lakeside', name: 'Lakeside Pass', text: 'A lake road and a mountain pass in autumn. Each lap the evening goes on.', go: '?theme=lakeside', here: PASS && !GRAVEL },
+    { id: 'lakeside', p: 'lakeside', name: 'Lakeside Pass', text: 'A lake road and a mountain pass in autumn. Each lap the evening goes on.', go: '?theme=lakeside', here: LAKESIDE },
     { id: 'coast', p: 'coast', name: 'Atlantic Coast', text: 'A clifftop road at dusk with a storm coming in off the sea.', go: '?theme=coast', here: COAST },
     { id: 'seasons', p: 'seasons', name: 'The Four Seasons', text: 'A country lane through the year. Each lap is one season.', go: '?season=autumn', here: YEARLANE },
     ...(xmasOn ? [{ id: 'christmas-' + yr, p: null, name: 'Alps at Christmas', text: 'The valley under snow at dusk, with lights in the trees and a star over the mountains.', go: '?theme=christmas', here: XMAS }] : [])
@@ -5204,7 +5230,7 @@ const SCENE_PLAN = SEASON ? [['golden', 1e9]] : ALPINE ? [['alpine', 260], ['sno
   const dots = () => { const left = NEW.filter(c => c.p && seen[c.id] !== 'done'); $('course').classList.toggle('new', left.length > 0); for (const b of $('places').children) b.classList.toggle('new', left.some(c => c.p === b.dataset.p)); };
   dots();
   const c = NEW.find(c => !seen[c.id] || seen[c.id] === 'shown'), card = $('newcourse');
-  if (c && SCENERY === null) {
+  if (c && SCENERY === null && !USERW) {
     let fade = null;
     const close = how => { clearTimeout(fade); seen[c.id] = how; save(); dots(); card.classList.remove('on'); setTimeout(() => { card.hidden = true; }, 900); };
     setTimeout(() => {
@@ -5459,8 +5485,20 @@ const physics = (v, climb, dt) => {
 };
 
 /* ---------- ride together: friends on the same road, by a private link (together.js) ---------- */
-if (!GAME && !PORT && SCENERY === null && !STILL) st.group = createTogether({ st, at, mkPose, LEN, LANE, THREE, scene, camera, buildRider, toast, physics, merge: mergeGeometries, touch: TOUCH,
-  lanes: GRAVEL ? [1.7, 0.85] : [0.9, 1.7], cad: cadNow, pacerGap: () => pacer.on ? pacer.gap : null, bike: () => bike.dev, devices: setDevices,
+// your own world: the road goes to it once it is made; problems with it are shown, ready to hand to whoever made it; and its folder is watched
+if (USERW) {
+  passW.setRoad(P, LEN, LANE); st.world = passW;                      // (for testing)
+  const ui = myWorlds.panel({ toast, current: USERW, closeAll: () => { setMenu(false); setDevices(false); setWorkouts(false); $('help').hidden = true; $('places').hidden = true; } });
+  window.worldErr = ui.err; window.worldsUi = ui; for (const t of worldErr) ui.err(t);
+  $('course').textContent = st.place + ' ▾';
+  myWorlds.watch(myWorld, { say: ui.err, changed: async files => {
+    $('world-err').hidden = true; const how = await passW.reload(files);
+    if (how === 'route') { toast('The route changed: starting the ride again'); setTimeout(() => location.reload(), 1200); }
+    else if (how === 'ok') toast('World reloaded'); } });
+}
+if (!window.openWorlds) window.openWorlds = async () => { const m = await import('./my-worlds.js?v=1'); if (!window.worldsUi) window.worldsUi = m.panel({ toast, current: USERW, closeAll: () => { setMenu(false); setDevices(false); setWorkouts(false); $('help').hidden = true; $('places').hidden = true; } }); window.worldsUi.show(true); };
+if (!GAME && !PORT && !USERW && SCENERY === null && !STILL) st.group = createTogether({ st, at, mkPose, LEN, LANE, THREE, scene, camera, buildRider, toast, physics, merge: mergeGeometries, touch: TOUCH,
+  lanes: GRAVEL ? [1.7, 0.85] : [0.9, 1.7], roadW: GRAVEL ? 3.4 : 7, roadMid: GRAVEL ? 0 : 0, cad: cadNow, pacerGap: () => pacer.on ? pacer.gap : null, bike: () => bike.dev, devices: setDevices,
   closeAll: () => { setMenu(false); setDevices(false); setWorkouts(false); $('help').hidden = true; $('places').hidden = true; } });
 
 function tick() {
@@ -5524,7 +5562,7 @@ function tick() {
   if (st.group) st.group.step(dt);
   stepLap(dt);
   if (stepDay) stepDay(dt);
-  if (birdStep) birdStep(dt, EVENING || PASS && !GRAVEL && st.dist / LEN + (+QS.get('lap') || 0) > 2.2);      // on Lakeside Pass the birds go to roost in the blue hour
+  if (birdStep) birdStep(dt, EVENING || LAKESIDE && st.dist / LEN + (+QS.get('lap') || 0) > 2.2);      // on Lakeside Pass the birds go to roost in the blue hour
   if (!PASS) stepWeather(dt);
   rainU.uVel.value.copy(pose.t).multiplyScalar(st.v);
 
@@ -5566,14 +5604,14 @@ function tick() {
     $('h-di').textContent = (st.dist / 1000).toFixed(2);
     if (st.stream && st.stream.on) {                         // the strip for viewers: who and where, then how it is going
       $('sb-a').textContent = [st.stream.name, st.place, 'Lap ' + lap.n].filter(Boolean).join(' · ');
-      const g = $('lg-n').textContent, tg = !$('lapgap').hidden && g !== '—' ? (g[0] === '+' ? g.slice(1) + ' ahead of ' : g[0] === '−' ? g.slice(1) + ' behind ' : 'level with ') + $('lg-l').textContent : '';
+      const g = $('lg-n').textContent, tg = !$('lapgap').hidden && lap.word ? (g === '—' ? '' : g + ' ') + lap.word : '';
       $('sb-b').textContent = [st.power.toFixed(0) + ' W', (st.v * 3.6).toFixed(0) + ' km/h', (grade >= 0 ? '+' : '') + grade.toFixed(1) + ' %', tg].filter(Boolean).join(' · ');
     }
     drawWork();
     { const b = hrNow(), c = cadNow(); $('h-hr').hidden = !hrm.dev; if (hrm.dev) $('h-bpm').textContent = b || '–'; $('h-cad').hidden = c === null; if (c !== null) $('h-rpm').textContent = Math.round(c); }
     $('h-gear').hidden = $('gearrow').hidden = $('hills').hidden = !bike.point || wo.on; // gears and hills only mean something while a trainer is taking the gradient
-    $('h-pacer').hidden = !pacer.on; if (pacer.on) $('h-gap').textContent = gapText();
-    $('h-ghost').hidden = !ghost.on; if (ghost.on) $('h-ggap').textContent = ghostGapText();
+    $('h-pacer').hidden = !pacer.on; if (pacer.on) { $('h-gap').textContent = gapText(); $('h-pw2').textContent = gapSide(pacer.secs, 'the ' + pacer.watts + ' W pacer'); $('h-pacer').classList.toggle('lead', Math.round(pacer.secs) < 0); }
+    $('h-ghost').hidden = !ghost.on; if (ghost.on) { $('h-ggap').textContent = ghostGapText(); $('h-ghost').querySelector('span').textContent = ghost.done ? 'ghost has finished' : gapSide(ghost.secs, 'ghost'); }
     $('pwrrow').hidden = !!bike.dev || !TOUCH;              // the power slider only with no trainer to read and no keys to press;
     $('pwrkeys').hidden = !!bike.dev || TOUCH;              // with a mouse and keys, plus and minus buttons instead;
     $('connrow').hidden = !!bike.dev;                       // and until a bike is connected, the way to connect one
@@ -5600,12 +5638,12 @@ function tick() {
   if (PASS) {
     const sv = (st.s - passW.view + LEN) % LEN;                                       // at the top, a look out over the lake
     if (GRAVEL ? sv > 14 && sv < 40 : sv > LEN - 45 && sv < LEN - 20) { if (!passW.looked && !gaze.held && !gaze.far && !STILL) { passW.looked = true; gaze.glance = -0.7; gaze.left = 4.5; } } else passW.looked = false;      // (on the Alpine Pass, just after the hut, out over the valley)
-    passW.step(dt, st.dist / LEN + (+QS.get('lap') || 0), STILL ? 0 : st.v);
+    passW.step(dt, st.dist / LEN + (+QS.get('lap') || 0), STILL ? 0 : st.v, st.s, st.time, grade);
   }
   if (st0.seaN) st0.seaN.offset.set(uTime.value * 0.009, uTime.value * 0.016);      // the swell moves
   if (PASS) passW.render(); else composer.render();
   if (first && !$('loading').classList.contains('hint')) { $('loading').classList.add('hint'); $('loadmsg').textContent = 'Ready · click to ride'; }   // the world is built: say so, and that a click skips the wait
-  if (first && performance.now() >= (window.quoteUntil || 0)) { first = false; $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 900); }
+  if (first && performance.now() >= (window.quoteUntil || 0) && !(USERW && passW.busy && performance.now() < 60000)) { first = false; $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 900); }
   requestAnimationFrame(tick);
 }
 tick();

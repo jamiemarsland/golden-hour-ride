@@ -15,8 +15,11 @@ const SEND_MS = 1000, STALE_MS = 6000, GONE_MS = 25000, JUMP = 120, SLACK = 2.5;
 export const gapWords = (gap, v, mine, len) => {           // gap in metres, plus when they are up the road
   const t = Math.round(Math.abs(gap) / Math.max(1.5, gap > 0 ? mine : v)), way = gap > 0 ? ' ahead' : ' behind', laps = Math.floor(Math.abs(gap) / len);
   if (laps) return laps + (laps > 1 ? ' laps' : ' lap') + way;
-  return t < 1 ? 'beside you' : (t < 100 ? t + ' s' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')) + way;
+  return t < 1 ? 'beside you' : (t < 100 ? t + ' s' : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0')) + way + (gap > 0 ? ' of you' : ' you');
 };
+export const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+export const clock = ms => { const t = Math.round(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = String(t % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + s : m + ':' + s; };
+const COUNT_MS = 15000, RACE_SHOW_MS = 120000;
 export const names = list => list.length < 2 ? list[0] || '' : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
 
 // What the group is doing, from where one rider sits: the speed this rider should go, and whether to be put back on the group.
@@ -53,6 +56,12 @@ const CSS = `
   #grp-tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; } body:has(#loading) #grp-tags { display: none; }
   #grp-tags span { position: absolute; left: 0; top: 0; padding: 2px 9px 3px; border-radius: 999px; background: rgba(20,16,12,.6); border-bottom: 2px solid; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; will-change: transform; }
   #done #d-group { margin: -6px 0 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.18); font-size: 14px; }
+  #grp .seg { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(255,255,255,.08); margin: 2px 0 12px; } #grp .seg button { flex: 1; border: 0; background: none; border-radius: 7px; padding: 7px 0; cursor: pointer; font-size: 12px; opacity: .78; white-space: nowrap; }
+  #grp .seg button:hover { opacity: 1; background: rgba(255,255,255,.08); } #grp .seg button.on { background: rgba(255,255,255,.24); opacity: 1; font-weight: 600; } #grp .racego { display: flex; justify-content: flex-end; padding-bottom: 14px; }
+  #grp-list canvas { display: block; width: 100%; height: 34px; margin: 2px 0 6px; } #grp-list h4 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .85; } #grp-list div.done b { color: #ffcf8f; }
+  #grp-count { position: fixed; left: 0; right: 0; top: 24%; text-align: center; color: #fff; pointer-events: none; text-shadow: 0 2px 18px rgba(0,0,0,.55); opacity: 0; transition: opacity .5s; }
+  #grp-count.on { opacity: 1; } #grp-count small { display: block; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; opacity: .85; margin-bottom: 4px; } #grp-count b { display: block; font-size: clamp(54px, 8vw, 92px); font-weight: 200; line-height: 1; font-variant-numeric: tabular-nums; }
+  #grp-count b.go { color: #ffcf8f; } body.clean #grp-count, body:has(#loading) #grp-count { display: none; }
   #ctl .short { display: none; }
   @media (max-width: 1240px) { body.work #grp-list { top: 264px; } }
   @media (max-width: 700px) { #ctl .long { display: none; } #ctl .short { display: inline; } #grp-list { max-width: 200px; min-width: 150px; } }
@@ -65,7 +74,7 @@ export function createTogether(g) {
   const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
   const store = (s, k, v) => { try { if (v === undefined) return s.getItem(k); v === null ? s.removeItem(k) : s.setItem(k, v); } catch { return null; } };
   const who = rnd(16), course = st.place + '|' + Math.round(LEN);
-  const me = { in: false, room: '', slot: -1, pos: st.s, lastS: st.s, free: st.v, on: true, together: true, set: null, fails: 0, rtt: 0, met: new Map() };
+  const me = { in: false, room: '', slot: -1, pos: st.s, lastS: st.s, free: st.v, on: true, together: true, set: null, fails: 0, rtt: 0, met: new Map(), race: null, ask: null, skew: 0, best: 1e9 };
   const friends = new Map(), rigs = new Map();
   let invited = /^[a-z0-9]{8}$/.test(QS.get('ride') || '') ? QS.get('ride') : '', timer = 0, round = 0;
 
@@ -78,9 +87,12 @@ export function createTogether(g) {
     <form id="grp-a"><label class="f" for="grp-name">Your name, as your friends will see it</label><input type="text" id="grp-name" maxlength="16" autocomplete="nickname" placeholder="Rider"><button class="pill gold" id="grp-go"></button></form>
     <div id="grp-b"><div class="link"><input type="text" id="grp-link" readonly aria-label="Invite link"><button class="pill gold" id="grp-copy">Copy link</button></div>
       <div class="opt"><div>Keep us together<small id="grp-why"></small></div><button class="switch" id="grp-tog" role="switch" aria-label="Keep us together"></button></div>
+      <div class="opt"><div>Race<small id="grp-rwhy"></small></div></div>
+      <div class="seg" id="grp-dist"><button data-d="2000">2 km</button><button data-d="5000" class="on">5 km</button><button data-d="10000">10 km</button><button data-d="lap" id="grp-lap"></button></div>
+      <div class="racego"><button class="pill gold" id="grp-race">Start a race</button></div>
       <div class="end"><span id="grp-n"></span><button class="pill" id="grp-leave">Leave the group</button></div></div>
     <p class="bad" id="grp-bad" role="alert" hidden></p></div>
-    <div id="grp-list" hidden></div><div id="grp-tags" aria-hidden="true"></div>`;
+    <div id="grp-list" hidden></div><div id="grp-count" aria-live="assertive"><small id="grp-cs"></small><b id="grp-cn"></b></div><div id="grp-tags" aria-hidden="true"></div>`;
   while (box.firstChild) document.body.append(box.firstChild);
   $('c').after($('grp-tags'));                              // the names sit on the scenery, under every panel
   const line = document.createElement('div'); line.id = 'd-group'; line.hidden = true; $('d-work').after(line);
@@ -98,6 +110,9 @@ export function createTogether(g) {
       $('grp-h').textContent = 'Ride together'; $('grp-p').textContent = 'Send this link to your friends. Opening it puts them on this road beside you.';
       $('grp-link').value = link(); $('grp-tog').setAttribute('aria-checked', me.together);
       $('grp-why').textContent = me.together ? 'On for everyone. The group rides at its average speed, so nobody is left behind.' : 'Off for everyone. Each of you rides at your own speed.';
+      const rc = me.race && !me.race.over;
+      $('grp-race').textContent = rc ? 'Call off the race' : 'Start a race'; $('grp-dist').hidden = rc;
+      $('grp-rwhy').textContent = rc ? `${me.race.by} called a ${km(me.race.dist)} race.` : 'Everyone lines up where you are now and sets off together after a countdown, each at their own speed. Keep us together turns off.';
       $('grp-n').textContent = n ? 'You and ' + (n === 1 ? near()[0].name : n + ' friends') : 'Waiting for your friends';
     } else if (invited) {
       $('grp-h').textContent = 'Join the ride'; $('grp-go').textContent = 'Join the ride';
@@ -121,6 +136,14 @@ export function createTogether(g) {
   $('grp-tog').addEventListener('click', () => { setTogether(!me.together); });
   const setTogether = on => { me.together = me.set = on; draw(); kick(); };
   $('grp-leave').addEventListener('click', () => leave(true));
+  const km = d => Math.abs(d - LEN) < 1 ? 'one-lap' : (d / 1000).toFixed(d % 1000 ? 1 : 0) + ' km';
+  $('grp-lap').textContent = '1 lap · ' + (LEN / 1000).toFixed(1) + ' km'; $('grp-lap').dataset.d = LEN;
+  for (const b of $('grp-dist').children) b.addEventListener('click', () => { for (const c of $('grp-dist').children) c.classList.toggle('on', c === b); });
+  $('grp-race').addEventListener('click', () => {
+    if (me.race && !me.race.over) me.ask = 'off';
+    else me.ask = { dist: +$('grp-dist').querySelector('.on').dataset.d, from: Math.round(me.pos * 10) / 10 };
+    $('grp-race').disabled = true; setTimeout(() => { $('grp-race').disabled = false; }, 1500); kick(); open(false);
+  });
 
   /* ---------- the relay ---------- */
   const ask = async (url, opts = {}) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 7000); try { const r = await fetch(url, { cache: 'no-store', signal: c.signal, ...opts }); if (!r.ok) throw new Error('relay ' + r.status); return await r.json(); } finally { clearTimeout(t); } };
@@ -161,14 +184,17 @@ export function createTogether(g) {
   document.addEventListener('visibilitychange', () => kick());      // a tab left behind stands still: say so at once
   const kick = () => { if (me.busy) me.again = true; else if (me.in) { clearTimeout(timer); send(round); } };      // one message at a time: the relay turns away two at once from the same rider
   const send = async mine => {
-    const t0 = performance.now(), set = me.set, room = me.room; me.busy = true; me.again = false;
+    const t0 = performance.now(), set = me.set, room = me.room, ask = me.ask; me.busy = true; me.again = false;
     try {
-      const j = await post({ name: me.name, course, pos: me.pos, v: document.hidden ? 0 : st.v, free: me.free, w: st.power, c: g.cad() ?? (st.power > 15 ? 85 : 0), on: me.on && !document.hidden, stop: st.stopped || document.hidden, ...(set === null ? {} : { together: set }) });
+      const j = await post({ name: me.name, course, pos: me.pos, v: document.hidden ? 0 : st.v, free: me.free, w: st.power, c: g.cad() ?? (st.power > 15 ? 85 : 0), on: me.on && !document.hidden, stop: st.stopped || document.hidden, ...(set === null ? {} : { together: set }), ...(ask ? { race: ask } : {}), rid: me.race && me.race.in ? me.race.id : 0, fin: me.race && me.race.in ? me.race.fin : 0 });
       if (!me.in) { bye(room); return; }                     // left while this was on its way: make sure it did not put us back
       if (mine !== round) return;
       if (!j.ok) { const t = refusal(j.error); leave(false); invited = ''; open(true); bad(t); return; }
       if (me.set === set) me.set = null;
+      if (me.ask === ask) me.ask = null;
       me.fails = 0; me.rtt = performance.now() - t0; me.trip = me.trip ? me.trip + (me.rtt - me.trip) * 0.2 : me.rtt; me.slot = j.slot;
+      if (me.rtt < me.best + 40) { me.best = Math.min(me.best, me.rtt); me.skew = j.now - (Date.now() - me.rtt / 2); }      // the relay's clock against ours, from the quickest trips, so a race starts at the same moment everywhere
+      heardRace(j.race);
       if (me.set === null && j.together !== me.together) { me.together = j.together; g.toast(j.together ? 'Keeping the group together' : 'Everyone at their own speed'); draw(); }
       hear(j.riders);
     } catch { if (mine !== round) return; me.fails++; }
@@ -187,6 +213,21 @@ export function createTogether(g) {
     }
     for (const [slot, f] of friends) if (!list.some(r => r.slot === slot)) { friends.delete(slot); g.toast(f.name + ' has left'); }
   };
+  // a race the relay knows about: line up and wait if there is time before the start, otherwise watch it
+  const heardRace = rc => {
+    if (!rc) { if (me.race && !me.race.over) { if (!me.race.done) g.toast('The race was called off'); me.race.over = true; draw(); } return; }
+    if (me.race && me.race.id === rc.id) return;
+    const left = rc.at - me.skew - Date.now(), stale = Date.now() + me.skew - rc.at > 2 * 3600000;
+    me.race = { ...rc, to: rc.from + rc.dist, in: left > 1500 && !st.stopped && !stale, fin: 0, done: 0, over: stale, said: '' };
+    if (me.race.in) { goTo(rc.from); st.v = 0; me.free = 0; if (st.lapVoid) st.lapVoid(); g.toast(`${rc.by} called a ${km(rc.dist)} race`); }
+    else if (!stale) g.toast(`${rc.by} started a ${km(rc.dist)} race. You can watch this one.`);
+    me.together = false; draw();
+  };
+  const raceClock = () => me.race ? Date.now() + me.skew - me.race.at : 0;       // ms since the start; below nothing while counting down
+  const racers = () => { const rc = me.race; if (!rc) return [];
+    const list = [...friends.values()].filter(f => f.rid === rc.id).map(f => ({ f, name: f.name, slot: f.slot, pos: (f.shown ?? whereIs(f)) - rc.from, fin: f.fin, v: f.v }));
+    if (rc.in) list.push({ me: true, name: me.name, slot: me.slot, pos: me.pos - rc.from, fin: rc.fin, v: st.v });
+    return list.sort((a, b) => (a.fin && b.fin ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.pos - a.pos)); };
   const ageOf = f => performance.now() - f.heard + f.age, fresh = f => ageOf(f) < STALE_MS;
   const whereIs = f => f.from + f.v * Math.min(5, (performance.now() - f.t0) / 1000);
 
@@ -195,6 +236,7 @@ export function createTogether(g) {
   // called by the ride each frame with the speed its own sums came to; gives back the speed to go
   const speed = (own, before, climb, dt) => {
     if (!me.in) return own;
+    if (me.race && me.race.in && raceClock() < 0) { me.free = 0; me.on = !st.stopped; return 0; }      // on the start line, waiting for Go
     me.free = st.stopped ? Math.max(0, me.free - 5 * dt) : g.physics(me.free, climb, dt);
     me.on = !st.stopped && !(st.power < 15 && me.free < 4);
     const p = me.together ? pack(me, [...friends.values()].filter(fresh).map(f => ({ pos: whereIs(f), free: f.free, on: f.on && !f.stop }))) : null;
@@ -232,14 +274,17 @@ export function createTogether(g) {
     // how far we have come, however we got there: ridden, skipped or restarted
     let d = st.s - me.lastS; if (d > LEN / 2) d -= LEN; if (d < -LEN / 2) d += LEN; me.pos += d; me.lastS = st.s;
     if (!me.in) return;
-    const all = [...friends.values()].sort((a, b) => a.slot - b.slot);
+    const all = [...friends.values()].sort((a, b) => a.slot - b.slot), rc = me.race && !me.race.over ? me.race : null, rt = raceClock();
+    if (rc) raceStep(rc, rt);
+    lines(rc, rt);
     let place = 0;
     for (const f of all) {
       const to = whereIs(f);
       if (f.shown === null || Math.abs(to - f.shown) > 80) f.shown = to;
       else { const off = to - f.shown, most = Math.abs(off) > 15 ? 20 : 2.5; f.shown += Math.max(0, (fresh(f) ? f.v : 0) * dt + Math.max(-most, Math.min(most, off)) * Math.min(1, dt)); }      // eased into place, never backwards
-      const real = f.shown - me.pos, inPack = me.together && me.on && f.on && !f.stop && fresh(f) && Math.abs(real) < 40;
-      f.lead += ((inPack ? 5 + (place >> 1) * 3.2 + (place & 1) * 1.5 : 0) - f.lead) * Math.min(1, dt * 0.8);
+      const real = f.shown - me.pos, grid = rc && rc.in && f.rid === rc.id && rt < 0 && Math.abs(real) < 40;      // lined up for a start: drawn a little ahead, where you can see them
+      const inPack = grid || me.together && me.on && f.on && !f.stop && fresh(f) && Math.abs(real) < 40;
+      f.lead += ((inPack ? 5 + (place >> 1) * 3.2 + (place & 1) * 1.5 : 0) - f.lead) * Math.min(1, dt * (rc && rt >= 0 && rt < 20000 ? 0.25 : 0.8));      // after Go they drop back gently, as you ride into the bunch
       f.near += ((inPack ? 1 : 0) - f.near) * Math.min(1, dt * 0.8);      // kept together, the last few metres are mostly the connection's doing: show little of them
       f.pack = inPack; f.gap = f.lead + real + (Math.max(-2, Math.min(2, real * 0.3)) - real) * f.near; f.want = inPack ? place & 1 : 0; if (inPack) place++;
     }
@@ -277,14 +322,87 @@ export function createTogether(g) {
     for (const [slot, r] of rigs) if (!used.has(slot)) { r.rig.visible = false; r.tag.hidden = true; }
     listT -= dt; if (listT <= 0) { listT = 0.4; under = document.body.classList.contains('work') ? $('work').getBoundingClientRect().bottom + 26 : 0; drawList(all); }
   };
+  const raceStep = (rc, rt) => {
+    const c = $('grp-count');
+    let small = '', big = '', go = false;
+    if (rc.in && rt < 0) { const left = Math.ceil(-rt / 1000); small = `${km(rc.dist)} race`; big = left > 5 ? 'Get ready' : String(left); }
+    else if (rc.in && rt < 1600) { small = `${km(rc.dist)} race`; big = 'Go'; go = true; }
+    else if (rc.in && rc.fin && Date.now() - rc.finAt < 4500) { small = 'Finished'; big = nth(rc.place); go = true; }
+    if (big) { if ($('grp-cn').textContent !== big) { $('grp-cn').textContent = big; $('grp-cs').textContent = small; } $('grp-cn').classList.toggle('go', go); if (big === 'Get ready') $('grp-cn').style.fontSize = 'clamp(34px, 4vw, 48px)'; else $('grp-cn').style.fontSize = ''; }
+    c.classList.toggle('on', !!big);
+    if (rc.in && !rc.fin && rt >= 0 && me.pos - rc.from >= rc.dist) {
+      rc.fin = Math.max(1, Math.round(rt)); rc.finAt = Date.now(); rc.place = racers().findIndex(x => x.me) + 1;
+      g.toast(`You finished ${nth(rc.place)} in ${clock(rc.fin)}`); kick();
+    }
+    const field = racers();
+    if (!rc.done && rt > 0 && field.length && field.every(x => x.fin || (x.f && !fresh(x.f)))) { rc.done = Date.now(); if (field.length > 1) g.toast(`${field[0].name} won the race`); }
+    if (rc.done && Date.now() - rc.done > RACE_SHOW_MS) rc.over = true;
+  };
+  // the start and finish, painted across the road: chequers, only while there is a race
+  const flag = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 8; const x = c.getContext('2d');
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#1a1a1a' : '#f2efe8'; x.fillRect(i * 4, j * 4, 4, 4); }
+    const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const paint = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(g.roadW, g.roadW / 16 * 2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: flag, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -4, transparent: true, opacity: 0.92 }));
+    m.receiveShadow = true; m.visible = false; g.scene.add(m); return m; };
+  // the finish also gets a slim banner on two poles, so it can be seen coming from far off, by day or night
+  const arch = () => { const m = paint(), w = g.roadW + 1.2, pole = new THREE.MeshStandardMaterial({ color: 0x2a2b2e, roughness: 0.5, metalness: 0.6 });
+    for (const x of [-w / 2, w / 2]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.9, 10), pole); p.position.set(x, 1.95, 0); p.castShadow = true; m.add(p); }
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.55), new THREE.MeshStandardMaterial({ map: flag, roughness: 0.7, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: flag, emissiveIntensity: 0.35 }));
+    banner.position.set(0, 3.55, 0); banner.castShadow = true; m.add(banner); return m; };
+  const marks = { start: null, end: null }, mp = g.mkPose();
+  // (the start is painted a few metres up the road from where you wait, among the riders lined up there, so you can see it)
+  const lines = (rc, rt) => {
+    for (const [k, s, on] of [['start', rc && rc.from + 7, rc && rt < 20000], ['end', rc && rc.to, !!rc]]) {
+      if (!on) { if (marks[k]) marks[k].visible = false; continue; }
+      const m = marks[k] || (marks[k] = k === 'end' ? arch() : paint()); at(s, mp); m.position.copy(mp.p).addScaledVector(mp.r, g.roadMid); m.position.y += 0.05; m.rotation.y = Math.atan2(mp.t.x, mp.t.z); m.visible = true;
+    }
+  };
+  // a slim picture of the road ahead: the race from start to finish, or else one lap, with everyone on it as a coloured dot
+  const map = document.createElement('canvas'), mctx = map.getContext('2d'), prof = { key: '' };
+  const drawMap = (rc, rows) => {
+    const w = Math.max(150, $('grp-list').clientWidth - 26), h = 34, dpr = Math.min(2, devicePixelRatio || 1), from = rc ? rc.from : 0, len = rc ? rc.dist : LEN, key = from + ':' + len;
+    if (map.width !== Math.round(w * dpr)) { map.width = Math.round(w * dpr); map.height = h * dpr; }
+    if (prof.key !== key) { prof.key = key; prof.y = []; for (let i = 0; i <= 96; i++) prof.y.push(at(from + len * i / 96, mp).p.y); prof.lo = Math.min(...prof.y); prof.hi = Math.max(prof.lo + 12, ...prof.y); }
+    const X = f => 4 + Math.max(0, Math.min(1, f)) * (w - 8), Y = f => { const i = Math.max(0, Math.min(96, f * 96)), a = Math.floor(i), b = Math.min(96, a + 1), y = prof.y[a] + (prof.y[b] - prof.y[a]) * (i - a); return h - 5 - (y - prof.lo) / (prof.hi - prof.lo) * (h - 12); };
+    const c = mctx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    c.beginPath(); c.moveTo(X(0), h); for (let i = 0; i <= 96; i++) c.lineTo(X(i / 96), Y(i / 96)); c.lineTo(X(1), h); c.closePath(); c.fillStyle = 'rgba(255,255,255,.1)'; c.fill();
+    c.beginPath(); for (let i = 0; i <= 96; i++) c[i ? 'lineTo' : 'moveTo'](X(i / 96), Y(i / 96)); c.strokeStyle = 'rgba(255,255,255,.38)'; c.lineWidth = 1; c.stroke();
+    if (rc) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(X(1) - 0.5, Y(1) - 9, 1, 9); }      // the finish
+    const at01 = p => rc ? p / len : mod(p) / LEN;
+    for (const r of rows.slice().sort((a, b) => (a.me ? 1 : 0) - (b.me ? 1 : 0))) {
+      const f = at01(r.pos), x = X(f), y = Y(Math.max(0, Math.min(1, f))) - 1;
+      c.beginPath(); c.arc(x, y, r.me ? 4.2 : 3.4, 0, Math.PI * 2); c.fillStyle = COLOURS[r.slot] || '#fff'; c.fill();
+      c.lineWidth = r.me ? 1.6 : 1; c.strokeStyle = r.me ? '#fff' : 'rgba(20,16,12,.7)'; c.stroke();
+    }
+    return map;
+  };
   const drawList = all => {
+    const rc = me.race && !me.race.over ? me.race : null;
+    if (rc) return drawRace(rc);
     const rows = [{ me: true, slot: me.slot, name: me.name, pos: me.pos, w: st.power }, ...all.map(f => ({ ...f, pos: f.shown }))];
     rows.sort((a, b) => me.together ? (b.me ? 1 : 0) - (a.me ? 1 : 0) || a.slot - b.slot : b.pos - a.pos);
-    const el = (t, text) => { const e = document.createElement(t); if (text !== undefined) e.textContent = text; return e; };
     const out = rows.map(r => {
       const row = el('div'), dot = el('i'), say = r.me ? (!me.on && me.together && all.length ? (st.stopped ? 'stopped' : 'pedal to rejoin the group') : '') : !fresh(r) ? 'connection lost' : r.stop ? 'stopped' : !r.on ? 'not pedalling' : r.pack ? '' : gapWords(r.pos - me.pos, r.v, st.v, LEN);
       dot.style.background = COLOURS[r.slot] || 'transparent'; row.append(dot, el('b', r.name + (r.me ? ' (you)' : '')), el('span', Math.round(r.w) + ' W')); if (say) row.append(el('small', say)); return row; });
     if (me.fails > 2) out.push(el('p', 'Lost the group. Trying again…')); else if (!all.length) out.push(el('p', 'Waiting for your friends'));
+    $('grp-list').replaceChildren(drawMap(null, rows.map(r => ({ ...r, pos: r.pos }))), ...out); $('grp-list').hidden = false;
+  };
+  const el = (t, text) => { const e = document.createElement(t); if (text !== undefined) e.textContent = text; return e; };
+  const metres = d => d < 1000 ? Math.max(1, Math.round(d)) + ' m' : (d / 1000).toFixed(1) + ' km';      // in a race, how far: seconds mean little while everyone is still getting going
+  const drawRace = rc => {
+    const rt = raceClock(), field = racers(), mine = field.findIndex(x => x.me), out = [];
+    const head = rc.done ? 'Race result' : rt < 0 ? `${km(rc.dist)} race · starts in ${Math.ceil(-rt / 1000)} s` : rc.fin ? `You finished ${nth(rc.place)} · ${clock(rc.fin)}`
+      : rc.in ? `${km(rc.dist)} race · ${(Math.max(0, rc.dist - (me.pos - rc.from)) / 1000).toFixed(1)} km to go` : `${km(rc.dist)} race · watching`;
+    out.push(el('h4', head), drawMap(rc, field));
+    const lead = field[0];
+    field.forEach((x, i) => {
+      const row = el('div'), dot = el('i'); dot.style.background = COLOURS[x.slot] || '#fff'; if (x.fin) row.className = 'done';
+      const say = x.fin ? nth(i + 1) + ' · ' + clock(x.fin) : rt < 0 ? 'on the line' : x.f && !fresh(x.f) ? 'connection lost' : nth(i + 1) + (i && lead && !lead.fin ? ' · ' + metres(lead.pos - x.pos) + ' behind ' + lead.name : i && lead.fin ? ' · ' + ((rc.dist - x.pos) / 1000).toFixed(1) + ' km to go' : '');
+      row.append(dot, el('b', x.name + (x.me ? ' (you)' : '')), el('span', Math.round(x.me ? st.power : x.f.w) + ' W'), el('small', say)); out.push(row);
+    });
+    const watching = [...friends.values()].filter(f => f.rid !== rc.id).map(f => f.name);
+    if (!rc.in) watching.unshift(me.name + ' (you)');
+    if (watching.length) out.push(el('p', 'Not racing: ' + names(watching)));
     $('grp-list').replaceChildren(...out); $('grp-list').hidden = false;
   };
 
@@ -304,6 +422,7 @@ export function createTogether(g) {
   draw();
 
   return { me, friends, rigs, step, speed, join, leave, open, setTogether, link, goTo, whereIs,
-    get in() { return me.in; }, get held() { return me.in && me.together && near().length > 0; },
+    marks: () => Object.fromEntries(Object.entries(marks).map(([k, m]) => [k, m && { on: m.visible, x: +m.position.x.toFixed(1), z: +m.position.z.toFixed(1) }])), cam: () => [+g.camera.position.x.toFixed(1), +g.camera.position.z.toFixed(1)],
+    get in() { return me.in; }, get held() { return me.in && (me.together && near().length > 0 || !!(me.race && me.race.in && !me.race.over && !me.race.fin)); }, racers, raceClock,
     result: () => { const n = [...me.met].filter(([, s]) => s > 20).map(([k]) => k); line.hidden = !n.length; line.textContent = n.length ? 'You rode with ' + names(n) : ''; } };
 }

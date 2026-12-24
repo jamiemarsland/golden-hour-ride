@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World kit · Golden Hour Ride</title>
+<meta name="description" content="Describe a place to your AI, and ride it on your own bike. Make your own world for Golden Hour Ride. It stays on your computer.">
+<meta property="og:title" content="Ride the world you imagine">
+<meta property="og:description" content="Describe a place to your AI, and ride it on your own bike in Golden Hour Ride.">
+<meta property="og:image" content="media/loch-poster.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #120e0b; --bg2: #1a1410; --ink: #f6efe7; --soft: rgba(246,239,231,.68); --faint: rgba(246,239,231,.42); --line: rgba(246,239,231,.13); --gold: #ffcf8f; --rose: #f0b2a8; --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif; --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  body { margin: 0; font: 17px/1.6 var(--sans); }
+  a { color: var(--gold); text-underline-offset: 3px; }
+  img, video { display: block; max-width: 100%; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+  .kicker { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); margin: 0 0 18px; font-weight: 600; }
+  h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em; margin: 0; }
+  h2 { font-size: clamp(34px, 5vw, 54px); line-height: 1.05; }
+  h2 em, h1 em { font-style: italic; color: var(--rose); }
+  p { margin: 0 0 16px; color: var(--soft); }
+  .btn { font: 600 15px/1 var(--sans); display: inline-flex; align-items: center; gap: 10px; border-radius: 999px; padding: 15px 24px; border: 1px solid rgba(246,239,231,.38); background: rgba(18,14,11,.35); color: var(--ink); text-decoration: none; cursor: pointer; backdrop-filter: blur(8px); transition: background .2s, transform .2s; }
+  .btn:hover { background: rgba(246,239,231,.12); } .btn.gold { background: var(--gold); border-color: var(--gold); color: #2a1b0a; } .btn.gold:hover { background: #ffdcae; transform: translateY(-1px); }
+  .btn:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+  /* the opening: the world itself, riding */
+  .hero { position: relative; min-height: min(100vh, 980px); display: flex; align-items: flex-end; overflow: hidden; isolation: isolate; }
+  .hero video, .hero .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+  .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(18,14,11,.55) 0%, rgba(18,14,11,0) 28%, rgba(18,14,11,0) 48%, rgba(18,14,11,.78) 82%, var(--bg) 100%); }
+  .hero .top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 22px 28px; font-size: 14px; }
+  .hero .top b { font-weight: 600; letter-spacing: .02em; } .hero .top a { color: var(--ink); text-decoration: none; opacity: .85; } .hero .top a:hover { opacity: 1; }
+  .hero .inner { padding-bottom: clamp(48px, 9vh, 96px); width: 100%; }
+  .hero h1 { font-size: clamp(52px, 9vw, 118px); line-height: .95; max-width: 11ch; text-shadow: 0 2px 40px rgba(0,0,0,.35); }
+  .hero .lead { font-size: clamp(18px, 2vw, 22px); color: var(--ink); max-width: 34em; margin: 22px 0 30px; text-shadow: 0 1px 20px rgba(0,0,0,.5); }
+  .hero .acts { display: flex; flex-wrap: wrap; gap: 12px; }
+  .hero .credit { position: absolute; right: 28px; bottom: 22px; font-size: 12px; color: var(--faint); }
+
+  section.wrap { padding-top: clamp(80px, 11vw, 136px); }
+  .intro { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: end; }
+  .intro p { font-size: 19px; }
+
+  /* the steps */
+  .steps { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-top: 1px solid var(--line); }
+  .steps li { padding: 28px 26px 8px 0; border-right: 1px solid var(--line); } .steps li:last-child { border-right: 0; } .steps li + li { padding-left: 26px; }
+  .steps .n { font-family: var(--serif); font-size: 64px; line-height: 1; color: var(--gold); display: block; margin-bottom: 18px; }
+  .steps b { display: block; font-size: 18px; color: var(--ink); margin-bottom: 8px; font-weight: 600; } .steps span { color: var(--soft); font-size: 15.5px; }
+
+  /* the message for your AI */
+  .ask { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 56px; align-items: start; }
+  .card { position: relative; border-radius: 22px; padding: 30px 30px 26px; background: linear-gradient(160deg, rgba(255,207,143,.14), rgba(240,178,168,.06) 60%, rgba(246,239,231,.03)); border: 1px solid rgba(255,207,143,.28); box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+  .card .who { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--faint); margin-bottom: 16px; } .card .who i { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+  .card .msg { font-size: 17px; line-height: 1.65; color: var(--ink); white-space: pre-wrap; }
+  .card .msg .fill { color: var(--gold); font-style: italic; }
+  .card .msg .url { color: var(--soft); word-break: break-all; font-size: 15px; }
+  .card .row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); }
+  .card .row a.btn { padding: 12px 18px; font-size: 14px; font-weight: 500; }
+  .ideas { margin: 26px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; } .ideas li { font-size: 14px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); color: var(--soft); }
+
+  /* the views */
+  .views { display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto auto; gap: 16px; margin-top: 44px; }
+  .views figure { margin: 0; position: relative; overflow: hidden; border-radius: 18px; background: var(--bg2); }
+  .views figure:first-child { grid-row: span 2; } .views img { width: 100%; height: 100%; object-fit: cover; aspect-ratio: 16 / 9; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
+  .views figure:hover img { transform: scale(1.03); }
+  .views figcaption { position: absolute; left: 18px; bottom: 14px; font-size: 13px; color: var(--ink); text-shadow: 0 1px 12px rgba(0,0,0,.7); }
+
+  /* walled off */
+  .walls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
+  .wall { padding: 28px 26px; border-radius: 18px; background: var(--bg2); border: 1px solid var(--line); }
+  .wall svg { width: 28px; height: 28px; color: var(--gold); margin-bottom: 18px; } .wall b { display: block; font-size: 18px; margin-bottom: 8px; font-weight: 600; } .wall p { font-size: 15.5px; margin: 0; }
+
+  .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 56px; margin-top: 44px; }
+  .facts b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; } .facts p { font-size: 15.5px; margin: 0; }
+
+  .end { margin: clamp(80px, 12vw, 140px) 0 0; padding: 72px 0 0; border-top: 1px solid var(--line); text-align: center; }
+  .end h2 { margin-bottom: 26px; } .end .acts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  footer { padding: 72px 0 48px; font-size: 14px; color: var(--faint); text-align: center; } footer a { color: var(--soft); }
+
+  @media (max-width: 900px) {
+    .intro, .ask { grid-template-columns: 1fr; gap: 28px; }
+    .steps { grid-template-columns: 1fr 1fr; } .steps li { border-right: 0; padding: 26px 0 10px !important; border-bottom: 1px solid var(--line); } .steps li:nth-child(odd) { padding-right: 18px !important; }
+    .views { grid-template-columns: 1fr; } .views figure:first-child { grid-row: auto; }
+    .walls { grid-template-columns: 1fr; } .facts { grid-template-columns: 1fr; gap: 22px; }
+  }
+  @media (max-width: 560px) { body { font-size: 16px; } .wrap { padding: 0 20px; } .hero .top { padding: 18px 20px; } .hero .credit { display: none; } .steps { grid-template-columns: 1fr; } .card { padding: 24px 20px 20px; } }
+  @media (prefers-reduced-motion: reduce) { .hero video { display: none; } .views img, .btn { transition: none; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <img class="poster" src="media/loch-poster.jpg" alt="">
+  <video id="film" src="media/loch.mp4" poster="media/loch-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Riding along a Highland sea loch at sunset, in a world made with the kit"></video>
+  <div class="top"><b>Golden Hour Ride</b><a href="../">Ride now →</a></div>
+  <div class="wrap inner">
+    <p class="kicker">The world kit</p>
+    <h1>Ride the world you <em>imagine</em></h1>
+    <p class="lead">Describe a place to your AI, and ride it on your own bike. A Highland loch at dusk, a desert canyon, the lanes where you grew up: your AI builds the world, and Golden Hour Ride does the riding.</p>
+    <div class="acts"><a class="btn gold" href="#message">Get the message for your AI</a><a class="btn" href="#how">How it works</a></div>
+  </div>
+  <span class="credit">Loch at dusk, made with the kit</span>
+</header>
+
+<main>
+  <section class="wrap" id="how">
+    <div class="intro">
+      <h2>Four steps from an idea to <em>the open road</em></h2>
+      <p>Your AI writes the world: the land, the light, the trees, the water. The game does everything else: your trainer, the climbs you feel through the pedals, workouts, laps and ride files. Making a world takes a few minutes; making it beautiful takes as long as you like.</p>
+    </div>
+    <ol class="steps">
+      <li><span class="n">1</span><b>Give your AI the kit</b><span>Copy the message below into Claude, ChatGPT or any AI that writes code, and describe your place.</span></li>
+      <li><span class="n">2</span><b>Save it in a folder</b><span>A world is a folder with a file called world.js, and any pictures it uses.</span></li>
+      <li><span class="n">3</span><b>Open it in the game</b><span>In Chrome or Edge: Course → Your worlds… → Open a world folder. You're riding it.</span></li>
+      <li><span class="n">4</span><b>Change it as you ride</b><span>Ask for a change and save. The world reloads in place, mid-ride. Problems come with a button to copy them back to your AI.</span></li>
+    </ol>
+  </section>
+
+  <section class="wrap" id="message">
+    <div class="ask">
+      <div>
+        <p class="kicker">The message for your AI</p>
+        <h2>Paste this, then <em>dream a little</em></h2>
+        <p style="margin-top:22px">The message points your AI at the kit: the rules a world follows, and a starter world to build from. If your AI can't open web addresses, download the two files and attach them instead.</p>
+        <ul class="ideas" aria-label="Ideas"><li>A Highland loch at dusk</li><li>Desert canyon under stars</li><li>Cherry blossom lanes</li><li>A Dutch polder in spring</li><li>Snowy pine forest</li><li>The road home</li></ul>
+      </div>
+      <div class="card">
+        <div class="who"><i></i>Your message</div>
+        <div class="msg" id="msg">Please make me a world for Golden Hour Ride, an indoor cycling game.
+
+Read the world kit first:
+<span class="url">https://golden-hour-ride.space.fast/world-kit/KIT.md</span>
+Start from the starter world:
+<span class="url">https://golden-hour-ride.space.fast/world-kit/starter/world.js</span>
+
+The world I'd like: <span class="fill">[the place, the time of day, the weather, what's along the road]</span>
+
+Give me the finished files to save in one folder.</div>
+        <div class="row"><button class="btn gold" id="copy">Copy the message</button><a class="btn" href="KIT.md" download>KIT.md</a><a class="btn" href="starter/world.js" download="world.js">Starter world.js</a></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <p class="kicker">Made with the kit</p>
+    <h2>Loch at <em>dusk</em></h2>
+    <p style="margin-top:22px;max-width:40em">A single-track road above a Highland sea loch as the sun goes down, in late autumn: moor grass, heather and bracken, Scots pines and birches turning gold, dry-stone dykes, telegraph poles and passing places, the lamps lit in the crofts. Ride for long enough and the sun goes down, the lights come on across the loch and the first stars come out; now and then you might see red deer cross the road, a heron lift off, the ferry go by, or a rainbow over the mountains. It uses only what the kit gives any AI, plus a handful of free photo textures of stone, bark, tarmac and grass. <a href="example/loch-at-dusk.zip" download>Download it</a> (5 MB), unzip it, and open the folder in Your worlds.</p>
+    <div class="views">
+      <figure><img src="media/loch-1.jpg" alt="The low sun behind Scots pines above the loch, a dry-stone dyke beside a bending road" loading="lazy"><figcaption>The sun going down over the loch</figcaption></figure>
+      <figure><img src="media/loch-2.jpg" alt="A narrow road through Scots pines, snowy mountains beyond" loading="lazy"><figcaption>Through the pines</figcaption></figure>
+      <figure><img src="media/loch-3.jpg" alt="Long tree shadows across cracked tarmac, the sun glowing over a hillside of moor grass" loading="lazy"><figcaption>Long shadows at sunset</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <p class="kicker">Walled off</p>
+    <h2>Your world is <em>yours alone</em></h2>
+    <div class="walls">
+      <div class="wall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><b>It stays on your computer</b><p>Your world is kept in your browser and nowhere else. Nobody else can see it, and nothing is uploaded.</p></div>
+      <div class="wall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><b>It can't reach anything else</b><p>A world runs walled off from the game. It can't touch your trainer, your settings, your Strava or the internet.</p></div>
+      <div class="wall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6L20 9.5l-4 4 1 5.5-5-2.8-5 2.8 1-5.5-4-4 5.4-.9z"/></svg><b>Your AI, your way</b><p>Use whichever AI you like. Any cost of making a world is between you and your AI; the game and the kit are free.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <p class="kicker">Good to know</p>
+    <div class="facts">
+      <div><b>Your own road, or ours</b><p>A world can use the game's own valley loop, or bring its own route, even one made from a ride you've done: your AI can turn a GPX file into a route.</p></div>
+      <div><b>Everything else still works</b><p>Your trainer, workouts, the pacer, your ghost, laps and ride files all work in your own worlds.</p></div>
+      <div><b>Private, for now</b><p>Worlds can't be shared yet, and group rides stay on the game's own courses. Sharing is next.</p></div>
+      <div><b>Best in Chrome or Edge</b><p>Other browsers can open a world, but can't watch the folder and reload it as you change it.</p></div>
+    </div>
+  </section>
+
+  <div class="wrap end">
+    <h2>Where will you <em>ride tonight?</em></h2>
+    <div class="acts"><a class="btn gold" href="#message">Get the message for your AI</a><a class="btn" href="../">Open Golden Hour Ride</a></div>
+  </div>
+</main>
+<footer>Golden Hour Ride · World kit version 1 · <a href="KIT.md">KIT.md</a></footer>
+
+<script>
+  // the film plays only while it is on screen, and not at all for those who prefer less motion
+  const film = document.getElementById('film');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) film.removeAttribute('autoplay'), film.pause();
+  else new IntersectionObserver(([e]) => { e.isIntersecting ? film.play().catch(() => {}) : film.pause(); }).observe(film);
+  document.getElementById('copy').addEventListener('click', async e => {
+    const b = e.currentTarget, t = document.getElementById('msg').innerText;
+    try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; }
+    catch { const r = document.createRange(); r.selectNodeContents(document.getElementById('msg')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Press ⌘C or Ctrl+C'; }
+    setTimeout(() => { b.textContent = 'Copy the message'; }, 2500);
+  });
+</script>
+</body>
+</html>

@@ -55,3 +55,8 @@ Then open http://localhost:8791/.
 The code is released under the MIT licence: see `LICENSE`. Use it, change it, build your own ride.
 
 The MIT licence covers the code only. The course data in `assets/leckhampton.js` and `assets/leckhampton_osm.js` is derived from the sources credited above and stays under their terms: the Open Government Licence v3.0 for the terrain and the ODbL for the OpenStreetMap data. If you share or adapt that data, keep those credits.
+
+## Your own worlds
+
+Anyone can make their own place to ride, with their own AI, from the world kit (`world-kit/`, published at `/world-kit/`): `KIT.md` is written for the AI, `starter/world.js` is a working world to start from, and `example/` is a world an AI made from the kit alone. The rider opens the folder in the game (Course → Your worlds…). `my-worlds.js` keeps it in their browser and nowhere else; `world-sandbox.js` runs it in a sandboxed frame underneath the ride (no address of its own, and its own rules allow no network but the 3D library), telling it only where the rider is and which way they look. The ride keeps the trainer, workouts, laps and numbers, and draws the handlebars on top.
+
