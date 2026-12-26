@@ -796,7 +796,10 @@ const alpY = a => { const v = alpV(a); return (150 + 12 * Math.sin(a * 3 + 1)) *
 const myWorlds = USERW ? await import('./my-worlds.js?v=1') : null, myWorld = USERW ? await myWorlds.get(USERW).catch(() => null) : null;
 if (USERW && !myWorld) { location.replace(location.pathname); await new Promise(() => {}); }
 const journeyFiles = JOURNEY || CHALLENGE ? await (async () => { const base = JOURNEY ? './journeys/' + JOURNEY + '/' : './challenges/' + CHALLENGE + '/', list = await (await fetch(base + 'files.json')).json(), files = {};
-  await Promise.all(list.map(async ([name, type]) => { files[name] = { type, buf: await (await fetch(base + name)).arrayBuffer() }; })); return files; })() : null;
+  // six at a time, and a file the server turns away (too many at once, or a hiccup) is asked for again a little later
+  const get = async name => { for (let k = 0; ; k++) { try { const r = await fetch(base + name); if (r.ok) return r.arrayBuffer(); if (k >= 5 || (r.status < 500 && r.status !== 429)) throw new Error(name + ': ' + r.status); } catch (err) { if (k >= 5) throw err; }
+    await new Promise(ok => setTimeout(ok, 400 * 2 ** k)); } };
+  const todo = list.slice(); await Promise.all(Array.from({ length: 6 }, async () => { while (todo.length) { const [name, type] = todo.shift(); files[name] = { type, buf: await get(name) }; } })); return files; })() : null;
 const worldErr = [], worldErrSay = t => { worldErr.push(t); if (window.worldErr) window.worldErr(t); };
 const passW = INWORLD ? await (await import('./world-sandbox.js?v=3')).build({ THREE, scene, camera, renderer, files: USERW ? myWorld.files : journeyFiles, onError: worldErrSay, onLook: l => { if (window.worldLook) window.worldLook(l); } })
   : PASS ? await (await import(GRAVEL ? './alpine-world.js?v=5' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING }) : null;

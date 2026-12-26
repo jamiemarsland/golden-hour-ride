@@ -707,13 +707,54 @@ export default async function build(kit) {
       const y = tileH(x, zz) ?? height(x, zz, n.i); if (y < 1.5) continue;
       const birch = z === 4 || z === 6 ? tr() < 0.75 : z === 0 ? (y < 14 ? tr() < 0.7 : tr() < 0.3) : z === 3 ? tr() < 0.08 : tr() < 0.15;
       const shapes = birch ? birches : pines, v = (tr() * shapes.length) | 0, key = (birch ? 'b' : 'p') + v;
-      if (!lists.has(key)) lists.set(key, []); lists.get(key).push([x, y, zz, 0.75 + tr() * 0.5, tr() * 6.283, (tr() * (birch ? 5 : 4)) | 0]); }
+      if (!lists.has(key)) lists.set(key, []); lists.get(key).push([x, y, zz, 0.75 + tr() * 0.5, tr() * 6.283, (tr() * (birch ? 5 : 4)) | 0, 0.9 + tr() * 0.2]); }
+    const recs = [];
     for (const [key, list] of lists) { const birch = key[0] === 'b', [wood, leaves] = (birch ? birches : pines)[+key.slice(1)], [bark, leaf] = treeMats[birch ? 'birch' : 'pine'], cols = birch ? birchCols : pineCols;
       for (const [geom, mat] of [[wood, bark], [leaves, leaf]]) { const im = new THREE.InstancedMesh(geom, mat, list.length);
-        list.forEach(([x, y, zz, k2, a, c], i) => { im.setMatrixAt(i, mx.compose(at.set(x, y - 0.25, zz), q.setFromAxisAngle(UP, a), sc.set(k2, k2 * (0.9 + tr() * 0.2), k2))); if (mat === leaf) im.setColorAt(i, tint.copy(cols[c])); });
+        list.forEach(([x, y, zz, k2, a, c, ky], i) => { im.setMatrixAt(i, mx.compose(at.set(x, y - 0.25, zz), q.setFromAxisAngle(UP, a), sc.set(k2, k2 * ky, k2))); if (mat === leaf) im.setColorAt(i, tint.copy(cols[c]));
+          if (mat === bark) recs.push({ x, y, z: zz, k: k2, ky, a, c, birch, v: +key.slice(1), wood: im, i }); else recs[recs.length - list.length + i].leaf = im; });
         if (mat.userData.depth) im.customDepthMaterial = mat.userData.depth; im.computeBoundingSphere(); im.castShadow = true; im.receiveShadow = true; scene.add(im); out.push(im); } }
-    return out; };
+    out.recs = recs; return out; };
   const pineCols = ['#3c5632', '#46603a', '#34502f', '#4d6440'].map(c => new THREE.Color(c)), birchCols = ['#c9a23c', '#b9922f', '#a89a44', '#d4ad4a', '#8f8e3e'].map(c => new THREE.Color(c));
+
+  /* ---------- close up, the trees are TreeGen's (github.com/SamG-Coder/ProcThreeTree, MIT): grown from its Scots Pine and
+     Silver Birch recipes, reduced to about 6,000 triangles each and stored in trees/. Within NEAR_R of the rider they take the
+     place of the simple trees above, which are hidden there; further off the simple trees stand as before. ---------- */
+  const NEAR_R = 140, NEAR_MAX = 420, near = { kinds: null, set: new Set(), wait: 0 }, zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const growKind = async (name, birch) => {
+    const buf = await (await fetch(kit.file('trees/' + name + '.bin'))).arrayBuffer(), hl = new DataView(buf).getUint32(0, true);
+    const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))); let o = 4 + ((hl + 3) & ~3);
+    const take = (T, n) => { o = (o + 3) & ~3; const a = new T(buf, o, n); o += a.byteLength; return a; };
+    const geoms = head.parts.map(pt => { const pos = take(Uint16Array, pt.n * 3), nrm = take(Int8Array, pt.n * 4), uv = take(Float32Array, pt.n * 2), col = take(Uint8Array, pt.n * 4), idx = take(Uint16Array, pt.i);
+      const P = new Float32Array(pt.n * 3); for (let i = 0; i < pt.n; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = pt.lo[k] + pos[i * 3 + k] / 65535 * pt.sz[k];
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(nrm, 4), 3, 0, true));
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(col, 4), 3, 0, true)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+      g.computeBoundingSphere(); return g; });
+    const pic = (f, srgb) => { const t = kit.texture('trees/' + name + '-' + f, { srgb }); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+    const bark = swayTree(new THREE.MeshStandardMaterial({ vertexColors: true, map: pic('bark.jpg'), normalMap: pic('bark-normal.jpg', false), roughness: 0.95 }), 'tg-bark', false);
+    const lmap = pic('leaf.png'); lmap.wrapS = lmap.wrapT = THREE.ClampToEdgeWrapping;
+    const leaf = swayTree(new THREE.MeshStandardMaterial({ vertexColors: true, map: lmap, normalMap: pic('leaf-normal.jpg', false), alphaTest: 0.43, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.8, color: new THREE.Color(1, 1, 1).multiplyScalar(TG_LEAF) }), 'tg-leaf', true);
+    leaf.userData.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: lmap, alphaTest: 0.43 });
+    return [[geoms[0], bark], [geoms[1], leaf]].map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, NEAR_MAX); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true;
+      if (m.userData.depth) im.customDepthMaterial = m.userData.depth; if (m === leaf) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NEAR_MAX * 3).fill(1), 3); scene.add(im); return im; }); };
+  const TG_LEAF = 1.6;
+  Promise.all([['pine-0'], ['pine-1'], ['pine-2'], ['birch-0', 1], ['birch-1', 1]].map(([n, b]) => growKind(n, b))).then(k => { near.kinds = { pine: k.slice(0, 3), birch: k.slice(3) }; }).catch(err => console.warn('TreeGen trees did not load:', err));
+  const pineTG = ['#f2f6ee', '#e6eee0', '#dde8d8', '#f8f8f0'].map(c => new THREE.Color(c)), birchTG = ['#ffffff', '#f4ead8', '#ffefd0', '#efe6cc', '#e8e2c8'].map(c => new THREE.Color(c));
+  const nearStep = dt => {
+    if (!near.kinds || (near.wait -= dt) > 0) return; near.wait = 0.2;
+    const cx = camera.position.x, cz = camera.position.z, want = [];
+    for (const list of treeTiles.values()) for (const r of list.recs || []) { const d = Math.hypot(r.x - cx, r.z - cz); if (d < (near.set.has(r) ? NEAR_R + 15 : NEAR_R)) want.push([d, r]); }
+    want.sort((a, b) => a[0] - b[0]); if (want.length > NEAR_MAX) want.length = NEAR_MAX;
+    const now = new Set(want.map(w => w[1])), dirty = new Set();
+    for (const r of near.set) if (!now.has(r)) { mx.compose(at.set(r.x, r.y - 0.25, r.z), q.setFromAxisAngle(UP, r.a), sc.set(r.k, r.k * r.ky, r.k)); r.wood.setMatrixAt(r.i, mx); r.leaf.setMatrixAt(r.i, mx); dirty.add(r.wood).add(r.leaf); }
+    for (const r of now) if (!near.set.has(r)) { r.wood.setMatrixAt(r.i, zero); r.leaf.setMatrixAt(r.i, zero); dirty.add(r.wood).add(r.leaf); }
+    for (const im of dirty) im.instanceMatrix.needsUpdate = true;
+    near.set = now;
+    for (const ks of [near.kinds.pine, near.kinds.birch]) for (const [w, l] of ks) w.count = l.count = 0;
+    for (const r of now) { const ks = r.birch ? near.kinds.birch : near.kinds.pine, [w, l] = ks[r.v % ks.length], n = w.count++; l.count++;
+      const s = r.k * (r.birch ? 0.85 : 0.95); mx.compose(at.set(r.x, r.y - 0.15, r.z), q.setFromAxisAngle(UP, r.a), sc.set(s, s * r.ky, s)); w.setMatrixAt(n, mx); l.setMatrixAt(n, mx); l.setColorAt(n, (r.birch ? birchTG : pineTG)[r.c % (r.birch ? 5 : 4)]); }
+    for (const ks of [near.kinds.pine, near.kinds.birch]) for (const [w, l] of ks) { w.instanceMatrix.needsUpdate = l.instanceMatrix.needsUpdate = true; if (l.instanceColor) l.instanceColor.needsUpdate = true; }
+  };
 
   /* ---------- the streaming: what should exist near the rider, built a little at a time ---------- */
   const R_TILE = 1250, R_TREE = 700, SEG_AHEAD = 1700, SEG_BEHIND = 300, PL_AHEAD = 320, PL_BEHIND = 120;
@@ -956,7 +997,7 @@ export default async function build(kit) {
     clouds.material.uniforms.uCam.value.copy(camera.position); clouds.position.x = camera.position.x; clouds.position.z = camera.position.z;
     glowMat.color.setRGB(3.2, 2.1, 1.0).multiplyScalar(0.15 + harbourGlow.value);
     boatsBob.forEach((b, i) => { b.position.y = 0.12 + Math.sin(clock * 0.8 + i * 1.7) * 0.07; b.rotation.z = Math.sin(clock * 0.6 + i) * 0.03; });
-    stream(4, state);
+    stream(4, state); nearStep(dt);
   });
   const sunScreen = V(0, 0, 0), sunLook = V(0, 0, 0);
   window.__dbg = { scene, water, sky, clouds, tiles, height, hFar, nearAt, guessAt, zp, curtain, bow, camera };      // (for testing)
