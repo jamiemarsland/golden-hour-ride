@@ -30,7 +30,7 @@
 <script type="module">
 // The Alpine Pass on its own: the world comes from alpine-world.js; this puts a camera on the track and rides it round.
 import * as THREE from 'three';
-import { build } from './alpine-world.js?v=5';
+import { build } from './alpine-world.js?v=6';
 const $ = id => document.getElementById(id), V3 = THREE.Vector3, QS = new URLSearchParams(location.search);
 const hash = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); }, mix = (a, b, t) => a + (b - a) * t;
 function vnoise(x, y) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v); }
