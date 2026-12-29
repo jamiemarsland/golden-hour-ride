@@ -2795,6 +2795,9 @@ if (!LAB) document.querySelector('#wx [data-w="starry"]')?.remove();
 // each season has its own weathers: snow only falls at Christmas and in the high Alps, and rain on deep snow looks wrong, so Christmas has none
 if (XMAS) document.querySelector('#wx [data-w="rain"]')?.remove(); else if (!ALPINE) document.querySelector('#wx [data-w="snow"]')?.remove();
 if (XMAS) setWeather('snow', true);
+// the Christmas snow up close: sparkle, ripples, and loose snow blowing over the road (without the file, the snow is simply plainer)
+const valley = XMAS ? await import('./valley-snow.js?v=1').then(m => m.valleySnow({ THREE, scene, uTime, meshH, nearRoad, col: new V3(1, 1.02, 1.08).multiplyScalar(hazeLum * 1.9) })).catch(err => (console.warn('valley snow', err), null)) : null;
+if (valley) { valley.cover(terrainMat, 'clamp(snowAmt, 0., 1.)', 0.75); valley.cover(shoulderMat, '1.', 0.6); valley.cover(road.material, 'smoothstep(.16, .5, dot(diffuseColor.rgb, vec3(.333)))', 0.2); }
 if (ALPINE) { WEATHER.snow = WEATHER.alpsnow; }
 if (ALPINE) setWeather('alpine', true);
 if (COAST) { document.querySelectorAll('#wx button').forEach(b => b.remove()); $('wx').hidden = true; sun.castShadow = false;
@@ -5904,6 +5907,7 @@ function tick() {
   }
 
   if (portStep) portStep(dt);
+  if (valley) valley.step(dt, camera, STILL ? 0 : st.v, 0.35 + 0.6 * Math.min(1, wx.snow));      // it blows hardest while snow is falling
   if (coastStep) coastStep(dt);
   if (PASS) {
     const sv = (st.s - passW.view + LEN) % LEN;                                       // at the top, a look out over the lake
