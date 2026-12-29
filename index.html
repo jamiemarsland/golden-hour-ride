@@ -4779,27 +4779,31 @@ let packed = null;
 function stepSnow(dt, ac, t) {
   if (!packed) { packed = { g: ac.createGain(), n: 0, pop: 0, fire: ac.createGain(), pan: ac.createStereoPanner() }; packed.g.gain.value = packed.fire.gain.value = 0; packed.g.connect(audio.amb); packed.fire.connect(packed.pan).connect(audio.amb); }
   packed.n += Math.min(32, st.v * 3.2) * dt * (st.v > 0.5);
-  for (; packed.n >= 1; packed.n--) grain(t + Math.random() * 0.03, 0.02 + Math.random() * 0.04, 'bandpass', 650 + Math.random() * 900, 1.2, 0.08 + Math.random() * 0.1, packed.g);
+  for (; packed.n >= 1; packed.n--) crunch(t, packed.g);
   packed.g.gain.setTargetAtTime(Math.min(1, st.v / 9) * 1.1, t, 0.2);
   const f = passW.fire, e = camera.matrixWorld.elements, dx = f[0] - camera.position.x, dz = f[2] - camera.position.z, d = Math.hypot(dx, dz), near = Math.max(0, 1 - d / 45) ** 2;
   packed.fire.gain.setTargetAtTime(near * 1.1, t, 0.3); if (near <= 0) return;
   packed.pan.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.9, (e[0] * dx + e[2] * dz) / (d || 1))), t, 0.2);
   packed.pop += (10 + Math.random() * 16) * dt;
-  for (; packed.pop >= 1; packed.pop--) grain(t + Math.random() * 0.05, 0.004 + Math.random() * 0.01, 'highpass', 1500 + Math.random() * 2500, 0.7, Math.random() < 0.1 ? 0.5 : 0.12, packed.fire);
+  for (; packed.pop >= 1; packed.pop--) crackle(t, packed.fire);
 }
-// one crackle of a wood fire: a soft, woody tick that swells for a moment and dies away. (It used to start at full loudness and be
-// all treble, with snaps twelve times louder than anything around them: from the road that was a clicking, not a fire.)
-function crackle(t, out) {
-  const ac = audio.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), snap = Math.random() < 0.08, dur = snap ? 0.05 : 0.02 + Math.random() * 0.02;
-  s.buffer = audio.buf; f.type = 'bandpass'; f.frequency.value = snap ? 500 + Math.random() * 300 : 700 + Math.random() * 700; f.Q.value = 0.9;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(snap ? 0.13 : 0.06, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 1.8, dur + 0.01);
+// a soft burst of the noise: it swells and dies away instead of starting at full loudness, because a sudden start is heard as a click
+// however low its pitch. It is always set a little ahead of now, so a late frame can't cut its swell off.
+function puff(t, rise, fall, freq, q, gain, out) {
+  const ac = audio.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), top = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = audio.buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; top.type = 'lowpass'; top.frequency.value = freq * 2;
+  g.gain.setValueCurveAtTime(SWELL.map(v => v * gain), t, rise); g.gain.setTargetAtTime(0, t + rise, fall / 5);
+  s.connect(f).connect(top).connect(g).connect(out); s.start(t, Math.random() * 1.7, rise + fall + 0.02);
 }
+const SWELL = Array.from({ length: 17 }, (_, i) => (1 - Math.cos(i / 16 * Math.PI)) / 2);
+// one crunch of packed snow under the tyres, and one crackle of a wood fire
+const crunch = (t, out) => puff(t + 0.03 + Math.random() * 0.06, 0.025 + Math.random() * 0.025, 0.12 + Math.random() * 0.1, 380 + Math.random() * 520, 0.9, 0.03 + Math.random() * 0.045, out);
+const crackle = (t, out) => puff(t + 0.03 + Math.random() * 0.2, 0.012 + Math.random() * 0.01, 0.05 + Math.random() * 0.06, 380 + Math.random() * 420, 0.9, 0.03 + Math.random() * 0.04, out);
 function stepXmas(dt) {
   const ac = audio.ac, t = ac.currentTime, x = xmas;
   // snow under the tyres: many small soft crunches, more of them the faster you go
   x.grain += Math.min(32, st.v * 3.2) * dt * (st.v > 0.5);
-  for (; x.grain >= 1; x.grain--) grain(t + Math.random() * 0.03, 0.02 + Math.random() * 0.04, 'bandpass', 650 + Math.random() * 900, 1.2, 0.08 + Math.random() * 0.1, x.crunch.g);
+  for (; x.grain >= 1; x.grain--) crunch(t, x.crunch.g);
   x.crunch.g.gain.setTargetAtTime(Math.min(1, st.v / 9) * 1.1, t, 0.2);
   if (t > x.nextSleigh) { if (snd.world) sleighBy(); x.nextSleigh = t + 60 + Math.random() * 70; }
   if (t > x.nextChurch) { if (snd.world) churchBells(); x.nextChurch = t + 200 + Math.random() * 150; }
@@ -4812,7 +4816,7 @@ function stepXmas(dt) {
     const e = camera.matrixWorld.elements, dx = cx - camera.position.x, dz = cz - camera.position.z;
     x.house.p.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.9, (e[0] * dx + e[2] * dz) / (dist || 1))), t, 0.2);
     x.pop += (8 + Math.random() * 14) * dt;                // the fire: small crackles, and now and then a bigger snap
-    for (; x.pop >= 1; x.pop--) crackle(t + Math.random() * 0.05, x.house.g);
+    for (; x.pop >= 1; x.pop--) crackle(t, x.house.g);
     const b = x.box;
     if (!b.on) { b.on = true; b.i = 0; b.t = t + 0.3; }
     while (b.t < t + 0.25) {
