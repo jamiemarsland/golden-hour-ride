@@ -284,7 +284,7 @@
   <div id="h-ghost" hidden><b id="h-ggap">0 s</b><span>ghost</span></div>
 </div>
 <div id="place"><button id="course" title="Choose where to ride. Changing place reloads the ride." aria-expanded="false">Course</button>
-  <div id="places" hidden><button data-p="alps">Alps</button><button data-p="xmas">Alps at Christmas</button><button data-p="presents">Present Run 🎁</button><button data-p="coast">Atlantic Coast</button><button data-p="alpine-pass">Alpine Pass</button><button data-p="alpine-winter">Alpine Pass, winter evening</button><button data-p="lakeside">Lakeside Pass</button><button data-p="leckhampton">Leckhampton Hill</button><button data-p="seasons">The Four Seasons</button><button data-p="port">Night Shift</button><button data-p="journey" title="One long road from a sea loch to a harbour, about 100 km, ridden over several days. Each ride picks up where the last one stopped.">Highland journey</button><button data-p="downhill" title="Climb to a high pass, then race 6.5 km down: hairpins, fast bends through a pinewood, and you steer. Too fast into a bend and you come off.">Downhill challenge</button><button data-p="worlds" title="Worlds you or your AI made with the world kit. They stay on this computer.">Your worlds…</button></div>
+  <div id="places" hidden><button data-p="alps">Alps</button><button data-p="xmas">Alps at Christmas</button><button data-p="presents">Present Run 🎁</button><button data-p="coast">Atlantic Coast</button><button data-p="alpine-pass">Alpine Pass</button><button data-p="alpine-winter">Alpine Pass, winter evening</button><button data-p="lakeside">Lakeside Pass</button><button data-p="leckhampton">Leckhampton Hill</button><button data-p="seasons">The Four Seasons</button><button data-p="port">Night Shift</button><button data-p="journey" title="One long road from a sea loch to a harbour, about 100 km, ridden over several days. Each ride picks up where the last one stopped.">Highland journey</button><button data-p="letters" title="A story told as you ride: seven letters that were never delivered, and 14 km of Highland road to carry them along. About 40 minutes.">Seven letters, a story</button><button data-p="downhill" title="Climb to a high pass, then race 6.5 km down: hairpins, fast bends through a pinewood, and you steer. Too fast into a bend and you come off.">Downhill challenge</button><button data-p="worlds" title="Worlds you or your AI made with the world kit. They stay on this computer.">Your worlds…</button></div>
 </div>
 <div id="newcourse" hidden role="status"><small>New course</small><b id="nc-name"></b><span id="nc-text"></span><div><button id="nc-go">Ride it</button><button id="nc-later">Later</button></div></div>
 <div id="ctl">
@@ -373,6 +373,8 @@
   <p>Press <b>Workouts</b>, set your FTP and choose one, or open your own .zwo, .erg or .mrc file. A smart trainer holds each target for you, so you only keep the pedals turning. If your legs stall it eases off until you spin up again. The gear keys make the whole workout 2 % easier or harder.</p>
   <h3>Highland journey</h3>
   <p>One long road, about 100 km, from a sea loch over a pass, through a pinewood and down a glen to a harbour village. Choose it from <b>Course</b>. Ride as far as you like: next time you open it, it picks up where you stopped. The top of the screen says which day it is, how far you have come and which stage you are on: tap it, or press <b>J</b>, for the map of the whole road, where each day ended and the climbs ahead.</p>
+  <h3>Seven letters</h3>
+  <p>A story told as you ride, on a 14 km version of the Highland road, about 40 minutes. In 1961 Ishbel carried the post along it by bicycle, and seven of her own letters were never delivered. Each one is told where it was written. Nothing to choose and no way to fail: just ride. Open the map (<b>J</b>) to read the letters you have found again, or to turn the story or its captions off.</p>
   <h3>Downhill challenge</h3>
   <p>A climb with hairpins to a high pass, then about 6.5 km down: more hairpins on the open mountainside, fast bends through a pinewood, and a run along a glen to the line. Here you steer: <b>← →</b> (or <b>A D</b>), or move the mouse left and right; on a phone or tablet, hold either side of the screen. Brake with <b>↓</b>, <b>Space</b>, the mouse button or the Brake button. The tyres only grip so much, and braking uses some of it, so slow down before the bend, not in it. Too fast and you run wide, and off the road you come off. A warning shows each sharp bend and how fast you can take it. Your best times are kept on this computer. <b>Skip to the top</b> starts you at the summit.</p>
   <h3>Your worlds</h3>
@@ -579,7 +581,7 @@ const EVENING = GRAVEL && new URLSearchParams(location.search).get('theme') === 
 // ?world=<id>: one of your own worlds (world-sandbox.js, my-worlds.js), made with the world kit and kept in this browser. Like the two
 // Passes it brings its own ground, sky and light, but it is drawn in a walled-off frame underneath the ride, which draws the handlebars on top.
 const USERW = /^[a-z0-9]{4,12}$/.test(new URLSearchParams(location.search).get('world') || '') ? new URLSearchParams(location.search).get('world') : null;
-const JOURNEY = !USERW && new URLSearchParams(location.search).get('journey') === 'highlands' ? 'highlands' : null, CHALLENGE = !USERW && !JOURNEY && new URLSearchParams(location.search).get('challenge') === 'downhill' ? 'downhill' : null, INWORLD = USERW || JOURNEY || CHALLENGE;      // a journey: one long road, ridden over several days, built like a world and run in the same sandbox
+const JOURNEY = !USERW && ['highlands', 'seven-letters'].includes(new URLSearchParams(location.search).get('journey')) ? new URLSearchParams(location.search).get('journey') : null, STORY = JOURNEY === 'seven-letters' ? JOURNEY : null, CHALLENGE = !USERW && !JOURNEY && new URLSearchParams(location.search).get('challenge') === 'downhill' ? 'downhill' : null, INWORLD = USERW || JOURNEY || CHALLENGE;      // a journey: one long road, ridden over several days, built like a world and run in the same sandbox
 const LAKESIDE = !INWORLD && new URLSearchParams(location.search).get('theme') === 'lakeside' && new URLSearchParams(location.search).get('course') !== 'leckhampton';
 const PASS = GRAVEL || LAKESIDE || !!INWORLD;
 const coastR = a => 640 + 95 * Math.sin(3 * a + 0.6) + 70 * Math.sin(5 * a + 2.1) + 34 * Math.sin(9 * a + 1), coastY = a => 76 + 24 * Math.sin(2 * a + 1) + 5 * Math.sin(4 * a + 0.5) + 3 * Math.sin(7 * a);
@@ -640,7 +642,7 @@ const YEARLANE = !!SEASON && !COTS, RIDE_ID = YEARLANE ? 'seasons' : PORT ? 'por
 if (COAST) $('loadmsg').textContent = 'Building the headland…';
 if (PORT) $('loadmsg').textContent = 'Opening the gate…';
 if (USERW) $('loadmsg').textContent = 'Opening your world…';
-else if (JOURNEY) $('loadmsg').textContent = 'Packing the panniers…';
+else if (JOURNEY) $('loadmsg').textContent = STORY ? 'Finding the post bag…' : 'Packing the panniers…';
 else if (CHALLENGE) $('loadmsg').textContent = 'Pumping up the tyres…';
 else if (PASS) $('loadmsg').textContent = EVENING ? 'Lighting the lanterns…' : GRAVEL ? 'Carving the mountain…' : 'Finding the pass…';
 if (YEARLANE) $('loadmsg').textContent = 'Building the lane…';      // The Four Seasons: built like the valley, but its own place for laps, ghost and log
@@ -669,8 +671,8 @@ if (COURSE !== 'valley') {
 // Place is where you ride, season is what the land looks like, weather is the sky on top. Place and season are built
 // when the page loads, so choosing either reloads; weather changes at once. Christmas is a course of its own: the Alps at Christmas.
 {
-  const PLACE = real ? 'leckhampton' : YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : EVENING ? 'alpine-winter' : GRAVEL ? 'alpine-pass' : USERW ? 'worlds' : JOURNEY ? 'journey' : CHALLENGE ? 'downhill' : PASS ? 'lakeside' : GAME ? 'presents' : XMAS ? 'xmas' : 'alps', list = $('places');
-  const go = (place, look) => { location.search = place === 'port' ? '?theme=port' : place === 'coast' ? '?theme=coast' : place === 'alpine-pass' ? '?theme=alpine-pass' : place === 'alpine-winter' ? '?theme=alpine-winter' : place === 'lakeside' ? '?theme=lakeside' : place === 'leckhampton' ? '?course=leckhampton' : place === 'journey' ? '?journey=highlands' : place === 'downhill' ? '?challenge=downhill' : place === 'seasons' ? '?season=' + (look in YEAR ? look : 'autumn') : place === 'xmas' ? '?theme=christmas' : place === 'presents' ? '?theme=christmas&game=presents' : ''; };
+  const PLACE = real ? 'leckhampton' : YEARLANE ? 'seasons' : PORT ? 'port' : COAST ? 'coast' : EVENING ? 'alpine-winter' : GRAVEL ? 'alpine-pass' : USERW ? 'worlds' : STORY ? 'letters' : JOURNEY ? 'journey' : CHALLENGE ? 'downhill' : PASS ? 'lakeside' : GAME ? 'presents' : XMAS ? 'xmas' : 'alps', list = $('places');
+  const go = (place, look) => { location.search = place === 'port' ? '?theme=port' : place === 'coast' ? '?theme=coast' : place === 'alpine-pass' ? '?theme=alpine-pass' : place === 'alpine-winter' ? '?theme=alpine-winter' : place === 'lakeside' ? '?theme=lakeside' : place === 'leckhampton' ? '?course=leckhampton' : place === 'journey' ? '?journey=highlands' : place === 'letters' ? '?journey=seven-letters' : place === 'downhill' ? '?challenge=downhill' : place === 'seasons' ? '?season=' + (look in YEAR ? look : 'autumn') : place === 'xmas' ? '?theme=christmas' : place === 'presents' ? '?theme=christmas&game=presents' : ''; };
   const YEAR = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
   if (!PORT) list.querySelector('[data-p="port"]').remove();      // Night Shift is put away for now: not offered, though ?theme=port still opens it
   for (const b of list.children) {
@@ -795,13 +797,15 @@ const alpY = a => { const v = alpV(a); return (150 + 12 * Math.sin(a * 3 + 1)) *
 // your own world: its files come from this browser's store, and it runs in the sandbox. If it has gone, back to the Alps.
 const myWorlds = USERW ? await import('./my-worlds.js?v=1') : null, myWorld = USERW ? await myWorlds.get(USERW).catch(() => null) : null;
 if (USERW && !myWorld) { location.replace(location.pathname); await new Promise(() => {}); }
-const journeyFiles = JOURNEY || CHALLENGE ? await (async () => { const base = JOURNEY ? './journeys/' + JOURNEY + '/' : './challenges/' + CHALLENGE + '/', list = await (await fetch(base + 'files.json')).json(), files = {};
+const journeyFiles = JOURNEY || CHALLENGE ? await (async () => { const base = JOURNEY ? './journeys/highlands/' : './challenges/' + CHALLENGE + '/', list = await (await fetch(base + 'files.json')).json(), files = {};
   // six at a time, and a file the server turns away (too many at once, or a hiccup) is asked for again a little later
   const get = async name => { for (let k = 0; ; k++) { try { const r = await fetch(base + name); if (r.ok) return r.arrayBuffer(); if (k >= 5 || (r.status < 500 && r.status !== 429)) throw new Error(name + ': ' + r.status); } catch (err) { if (k >= 5) throw err; }
     await new Promise(ok => setTimeout(ok, 400 * 2 ** k)); } };
-  const todo = list.slice(); await Promise.all(Array.from({ length: 6 }, async () => { while (todo.length) { const [name, type] = todo.shift(); files[name] = { type, buf: await get(name) }; } })); return files; })() : null;
+  const todo = list.slice(); await Promise.all(Array.from({ length: 6 }, async () => { while (todo.length) { const [name, type] = todo.shift(); files[name] = { type, buf: await get(name) }; } }));
+  if (STORY) files['short.js'] = { type: 'text/javascript', buf: new TextEncoder().encode('export const SHORT = true;').buffer };      // the same land, on a 14 km road
+  return files; })() : null;
 const worldErr = [], worldErrSay = t => { worldErr.push(t); if (window.worldErr) window.worldErr(t); };
-const passW = INWORLD ? await (await import('./world-sandbox.js?v=3')).build({ THREE, scene, camera, renderer, files: USERW ? myWorld.files : journeyFiles, onError: worldErrSay, onLook: l => { if (window.worldLook) window.worldLook(l); } })
+const passW = INWORLD ? await (await import('./world-sandbox.js?v=4')).build({ THREE, scene, camera, renderer, files: USERW ? myWorld.files : journeyFiles, onError: worldErrSay, onLook: l => { if (window.worldLook) window.worldLook(l); } })
   : PASS ? await (await import(GRAVEL ? './alpine-world.js?v=6' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING }) : null;
 if (PASS) addEventListener('resize', () => passW.resize());
 
@@ -3728,14 +3732,14 @@ const JM = JOURNEY && passW.route ? (() => {
     card.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;width:min(360px,calc(100vw - 36px));box-sizing:border-box;padding:22px;border-radius:18px;background:rgba(20,16,12,.9);border:1px solid rgba(255,255,255,.3);color:#fff;text-align:center;font:14px/1.45 -apple-system,Segoe UI,sans-serif;backdrop-filter:blur(8px)';
     card.innerHTML = `<div style="font-size:19px;font-weight:600;margin-bottom:6px">You made it</div><div style="opacity:.8;margin-bottom:16px">You rode all ${Math.round(finish / 1000)} km of the ${name} in ${save.rides} ride${save.rides === 1 ? '' : 's'}.</div><button id="jd-again" style="font:inherit;border:0;border-radius:999px;padding:10px 18px;background:#ffcf8f;color:#2a1b0a;font-weight:600;cursor:pointer;margin:0 4px 8px">Start again from the loch</button><button id="jd-end" style="font:inherit;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:9px 16px;background:none;color:#fff;cursor:pointer;margin:0 4px">Ride the last few km again</button>`;
     document.body.appendChild(card);
-    card.querySelector('#jd-again').onclick = () => { save = { s: 0, rides: 0, done: 0, began: Date.now() }; persist(); begin(0); card.remove(); toast('A new journey begins'); };
+    card.querySelector('#jd-again').onclick = () => { save = { s: 0, rides: 0, done: 0, began: Date.now() }; persist(); if (st.story) st.story.reset(); begin(0); card.remove(); toast('A new journey begins'); };
     card.querySelector('#jd-end').onclick = () => { begin(finish - 4000); card.remove(); };
     begin(finish - 4000);
   } else begin(save.s);
   const arrive = () => {
     arrived = true; st.s = finish - 0.1; st.v = 0; save.s = finish; save.done = Date.now(); if (!counted) { counted = true; save.rides++; } (save.ends ||= [])[save.rides - 1] = finish; persist(); show();
     lapSay(`Day ${save.rides} · ${Math.round(finish / 1000)} km`, 'You have arrived', true, 14); toast(stages.length ? stages[stages.length - 1].name : 'The end of the road');
-    setTimeout(() => { if (!st.stopped) stopRide(); }, 7000); };
+    const end = () => { if (st.stopped) return; if (st.story && st.story.speaking) setTimeout(end, 1500); else stopRide(); }; setTimeout(end, 7000); };      // (a story is let finish)
   return { finish, stages, name, get counted() { return counted; }, get arrived() { return arrived; }, get stage() { return stageI; }, save: () => save, step() {
     if (arrived) { st.s = finish - 0.1; st.v = 0; return; }
     if (st.s >= finish || (prev > finish - 500 && st.s < 500)) { arrive(); return; }      // (past the end, the road would wrap back to the start)
@@ -3746,6 +3750,8 @@ const JM = JOURNEY && passW.route ? (() => {
 })() : null;
 if (JM) addEventListener('pagehide', () => { const sv = JM.save(); if (!sv.done) { sv.s = st.s; if (JM.counted) (sv.ends ||= [])[sv.rides - 1] = st.s; try { localStorage.setItem('golden-hour-ride-journey-' + JOURNEY, JSON.stringify(sv)); } catch (e) {} } });
 st.journey = JM;                                            // for testing
+// a story told along the way (story/player.js); if it cannot be loaded, the road is simply quiet
+if (STORY && JM) import('./story/player.js?v=2').then(m => m.start({ id: STORY, st, finish: JM.finish, toast, audio: () => audio, duck: v => { snd.duck = v; }, cue: n => passW.cue && passW.cue(n), grade: () => grade })).then(s => { st.story = s; const g = document.getElementById('jm-st'); if (g) g.after(s.panel); }).catch(err => console.warn('story', err));
 
 // the journey map: the whole road from above with the part you have ridden, where each day ended, the stages, and the climb profile. Tap the bar at the top or press J.
 const JMAP = JM ? (() => {
@@ -3803,10 +3809,10 @@ const JMAP = JM ? (() => {
     box.querySelector('#jm-sub').textContent = sv.done && left < 0.1 ? `All ${Math.round(JM.finish / 1000)} km ridden in ${sv.rides} ride${sv.rides === 1 ? '' : 's'}` :
       `Day ${sv.rides + (JM.counted ? 0 : 1)} · ${(at / 1000).toFixed(1)} km ridden · ${left.toFixed(1)} km to go`;
     box.querySelector('#jm-st').innerHTML = JM.stages.map((sg, i) => { const b = i + 1 < JM.stages.length ? JM.stages[i + 1].at : JM.finish, f = Math.max(0, Math.min(1, (at - sg.at) / (b - sg.at)));
-      return `<div style="opacity:${f > 0 ? 1 : .6}"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${PAL[i % PAL.length]};margin-right:6px"></span>${sg.name}<div style="height:3px;border-radius:2px;background:rgba(255,255,255,.15);margin-top:4px"><div style="height:100%;width:${f * 100}%;border-radius:2px;background:#ffcf8f"></div></div><div style="opacity:.6;font-size:11px;margin-top:2px">${((b - sg.at) / 1000).toFixed(0)} km${f >= 1 ? ' · done' : f > 0 ? ' · ' + ((b - Math.max(at, sg.at)) / 1000).toFixed(1) + ' km left' : ''}</div></div>`; }).join('');
+      return `<div style="opacity:${f > 0 ? 1 : .6}"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${PAL[i % PAL.length]};margin-right:6px"></span>${sg.name}<div style="height:3px;border-radius:2px;background:rgba(255,255,255,.15);margin-top:4px"><div style="height:100%;width:${f * 100}%;border-radius:2px;background:#ffcf8f"></div></div><div style="opacity:.6;font-size:11px;margin-top:2px">${+((b - sg.at) / 1000).toFixed(JM.finish < 3e4 ? 1 : 0)} km${f >= 1 ? ' · done' : f > 0 ? ' · ' + ((b - Math.max(at, sg.at)) / 1000).toFixed(1) + ' km left' : ''}</div></div>`; }).join('');
   };
   let tick = 0; const loop = () => { if (box.hidden) return; draw(); tick = setTimeout(() => requestAnimationFrame(loop), 120); };
-  const open = v => { box.hidden = !v; clearTimeout(tick); if (v) loop(); };
+  const open = v => { box.hidden = !v; clearTimeout(tick); if (v) { if (st.story) st.story.draw(); loop(); } };
   document.getElementById('jbar').onclick = e => { e.stopPropagation(); open(true); };
   box.onclick = e => { if (e.target === box) open(false); }; box.querySelector('#jm-x').onclick = () => open(false);
   addEventListener('keydown', e => { if ((e.key === 'j' || e.key === 'J') && !e.metaKey && !e.ctrlKey && !e.altKey) open(box.hidden); if (e.key === 'Escape') open(false); });
@@ -4836,7 +4842,7 @@ function stepXmas(dt) {
    Music is one slow piece per season. It never restarts with a jump: each time round, the last six seconds fade out
    while the first six fade in over them, and the next time round is always queued before the present one ends. */
 const SND_KEY = 'golden-hour-ride-sound', MUSIC_X = 6;
-const snd = { world: true, music: false, wv: 0.6, mv: 0.5, bufs: {}, emit: null, mus: { next: 0, last: -1, live: [] }, spose: mkPose() };
+const snd = { duck: 1, world: true, music: false, wv: 0.6, mv: 0.5, bufs: {}, emit: null, mus: { next: 0, last: -1, live: [] }, spose: mkPose() };
 try { const k = JSON.parse(localStorage.getItem(SND_KEY)); if (k) for (const f of ['world', 'music', 'wv', 'mv']) if (typeof k[f] === typeof snd[f]) snd[f] = k[f]; } catch {}
 const sndBuf = name => snd.bufs[name] ||= fetch(`assets/sound/${name}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => audio.ac.decodeAudioData(b)).catch(() => null);
 // where each sound lives: [file, how far round the course (0 to 1), which side (+1 right, -1 left), metres off the road, how far it carries, how loud]
@@ -4871,7 +4877,7 @@ function stepSound() {
   if (snd.world && !snd.emit) startWorld();
   if (snd.emit) {
     const e = snd.emit, m = camera.matrixWorld.elements, cx = camera.position.x, cz = camera.position.z;
-    e.bus.gain.setTargetAtTime(snd.world ? snd.wv : 0, t, 0.4);
+    e.bus.gain.setTargetAtTime((snd.world ? snd.wv : 0) * snd.duck, t, 0.4);      // (duck: quieter while a story is being told)
     for (const s of e.list) {
       const dx = s.x - cx, dz = s.z - cz, d = Math.hypot(dx, dz), near = Math.max(0, 1 - d / s.range);
       s.g.gain.setTargetAtTime(near * near * s.gain, t, 0.3);
@@ -4883,7 +4889,7 @@ function stepSound() {
   const mu = snd.mus;
   if (snd.music && !mu.bus) startMusic();
   if (mu.bus) {
-    mu.bus.gain.setTargetAtTime(snd.music ? snd.mv * 0.8 : 0, t, 0.5);
+    mu.bus.gain.setTargetAtTime((snd.music ? snd.mv * 0.8 : 0) * snd.duck, t, 0.5);
     mu.lp.frequency.setTargetAtTime(18000 - 14500 * wx.rain, t, 1);                           // softer and duller in the rain
     if (snd.music && mu.buf && t >= mu.last) {              // the present time round has begun: queue the one after it
       const first = !mu.next || mu.next < t, when = first ? t + 0.1 : mu.next, dur = mu.buf.duration;
@@ -5812,6 +5818,7 @@ function tick() {
   }
   st.s = (st.s + st.v * dt) % LEN;
   if (JM) JM.step(dt);
+  if (st.story) st.story.step(dt);
   if (DH) DH.step(dt);
   if (stepSeason) stepSeason();
   grade += (pose.t.y * 100 - grade) * Math.min(1, dt * 2);
@@ -5868,7 +5875,7 @@ function tick() {
   lens.uniforms.uTime.value = uTime.value; lens.uniforms.uRain.value = wx.rain; lens.uniforms.uSnow.value = wx.snow; lens.uniforms.uPaint.value = wx.paint;
   if (audio) {
     const t = audio.ac.currentTime;
-    audio.amb.gain.setTargetAtTime(snd.world ? Math.min(1.67, snd.wv / 0.6) : 0, t, 0.15);      // the slider's usual place (60) leaves these as they always were
+    audio.amb.gain.setTargetAtTime((snd.world ? Math.min(1.67, snd.wv / 0.6) : 0) * snd.duck, t, snd.duck < 1 ? 0.4 : 0.15);      // the slider's usual place (60) leaves these as they always were
     audio.wind.g.gain.setTargetAtTime(Math.min(0.5, st.v * st.v / 400 * 0.35 + (GRAVEL ? 0.07 * smooth(170, 280, pose.p.y) : 0)), t, 0.2);      // (and a wind that never drops on top of the Alpine Pass)
     audio.wind.f.frequency.setTargetAtTime(300 + st.v * 40, t, 0.2);
     audio.tyre.g.gain.setTargetAtTime(Math.min(0.175, st.v / 15 * 0.125) * (XMAS || EVENING ? 0.8 : COAST ? 0.4 : 1), t, 0.2);   // kept under the wind at every speed; on snow the hiss is mostly crunch, and stays as quiet as it was

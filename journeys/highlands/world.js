@@ -4,6 +4,7 @@
 // The game picks up each ride where the last one stopped. The road is far too long to build at once, so the land, the plants,
 // the walls and the houses are built in pieces just ahead of the rider and cleared away behind.
 // Photo-scanned textures of stone, bark, tarmac and grass are in the textures folder (CC0, Poly Haven).
+import { SHORT } from './short.js';
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { Water } from 'three/addons/objects/Water.js';
@@ -54,7 +55,17 @@ const GLSL_NOISE = /* glsl */`
 
 /* ---------- the road: seven stages, about 100 km, from a sea loch to a harbour ---------- */
 // heading in radians on the map (0 east, π/2 south); water on the left (-1) or right (1); zone picks the look of the land
-const STAGES = [
+// The same road can be built short (SHORT, from short.js): 14 km with all seven stages, for the story "Seven letters" (story/).
+// Everything measured in metres along the road, such as how gently one stage turns into the next, shrinks with it.
+const near4 = (full, short) => SHORT ? short : full;
+const STAGES = SHORT ? [
+  { name: 'Loch Ruadh', note: 'Along the sea loch', len: 2000, zone: 0, y: [8, 14], h: [0.05, -0.1], wet: -1 },
+  { name: 'Bealach na Gaoithe', note: 'The climb to the pass of the wind', len: 3000, zone: 1, y: [14, 180], h: [-0.5, -0.65], pins: 1250 },
+  { name: 'An Monadh', note: 'Over the high moor', len: 1500, zone: 2, y: [180, 168], h: [0.05, 0.15] },
+  { name: 'Coille Mhòr', note: 'Down through the great pinewood', len: 2500, zone: 3, y: [168, 46], h: [0.55, 0.85] },
+  { name: 'Gleann Dubh', note: 'Along the dark glen and its river', len: 2000, zone: 4, y: [46, 20], h: [1.45, 1.75], river: 1 },
+  { name: 'Rubha nan Ròn', note: 'The coast road', len: 2000, zone: 5, y: [20, 15], h: [2.95, 3.1], wet: -1 },
+  { name: 'Port Ròn', note: 'Down to the harbour', len: 1000, zone: 6, y: [15, 2.6], h: [3.1, 3.15], wet: -1 }] : [
   { name: 'Loch Ruadh', note: 'Along the sea loch', len: 16000, zone: 0, y: [8, 18], h: [0.05, -0.15], wet: -1 },
   { name: 'Bealach na Gaoithe', note: 'The climb to the pass of the wind', len: 14000, zone: 1, y: [18, 455], h: [-0.55, -0.75], pins: 3600 },
   { name: 'An Monadh', note: 'Over the high moor', len: 10000, zone: 2, y: [455, 410], h: [0.05, 0.15] },
@@ -70,25 +81,26 @@ const ROUTE = (() => {
   const meander = s => wav.reduce((a, [l, p], i) => a + Math.sin(s / l * 6.283 + p) / (i + 1.5), 0);
   const pts = []; let x = -21000, z = 3000, th = STAGES[0].h[0], legSign = 1, legLeft = 0, turning = 0;
   const hy = s => { const i = stageOf(s), st = STAGES[i], t = (s - STARTS[i]) / st.len;
-    const e = st.zone === 1 ? Math.pow(t, 2.1) : st.zone === 3 ? 0.5 - 0.5 * Math.cos(t * Math.PI) : st.zone === 6 ? Math.min(1, t / 0.9) ** 1.4 : t;
+    const e = st.zone === 1 ? Math.pow(t, near4(2.1, 1.3)) : st.zone === 3 ? 0.5 - 0.5 * Math.cos(t * Math.PI) : st.zone === 6 ? Math.min(1, t / 0.9) ** 1.4 : t;
     let y = st.y[0] + (st.y[1] - st.y[0]) * e;
     const roll = st.zone === 2 ? 14 : st.zone === 5 ? 12 : st.zone === 1 ? 4 : st.zone === 6 ? 2 : 6;
+    if (SHORT) return y + roll * 0.3 * (Math.sin(s / 420 + 1.3) * 0.6 + Math.sin(s / 170 + 0.4) * 0.4) * Math.max(0, Math.min(1, (s - STARTS[i]) / 330, (STARTS[i] + st.len - s) / 330, st.zone === 6 ? (TOTAL - 560 - s) / 200 : 1));
     return y + roll * (Math.sin(s / 1900 + 1.3) * 0.6 + Math.sin(s / 730 + 0.4) * 0.4) * Math.min(1, (s - STARTS[i]) / 1500, (STARTS[i] + st.len - s) / 1500, st.zone === 6 ? (TOTAL - 700 - s) / 600 : 1); };
   for (let s = 0; s <= TOTAL; s += STEP) {
-    const i = stageOf(s), st = STAGES[i], t = (s - STARTS[i]) / st.len, nx = STAGES[i + 1], blend = nx ? THREE.MathUtils.smoothstep(s, STARTS[i] + st.len - 1500, STARTS[i] + st.len + 1500) : 0;
+    const i = stageOf(s), st = STAGES[i], t = (s - STARTS[i]) / st.len, nx = STAGES[i + 1], blend = nx ? THREE.MathUtils.smoothstep(s, STARTS[i] + st.len - near4(1500, 330), STARTS[i] + st.len + near4(1500, 330)) : 0;
     let base = st.h[0] + (st.h[1] - st.h[0]) * t; if (nx) base += (nx.h[0] - base) * blend;
     const inPins = st.pins && s > STARTS[i] + st.len - st.pins - 200 && s < STARTS[i] + st.len - 150;
     let want = base + meander(s) * (st.zone === 0 || st.zone === 5 ? 0.42 : st.zone === 4 ? 0.3 : 0.24);
     if (inPins) {                                     // switchbacks near the top of the pass: legs across the slope, joined by tight bends
-      if (turning > 0) { th += legSign * -2.5 * STEP / 46; turning -= STEP; if (turning <= 0) { legSign = -legSign; legLeft = 200 + rnd() * 60; } }
+      if (turning > 0) { th += SHORT ? (base - legSign * 1.2 - th) * Math.min(1, STEP / turning) : legSign * -2.5 * STEP / 46; turning -= STEP; if (turning <= 0) { legSign = -legSign; legLeft = 200 + rnd() * 60; } }
       else { want = base + legSign * 1.25; th += Math.max(-0.02, Math.min(0.02, want - th)); legLeft -= STEP; if (legLeft <= 0) turning = 46; }
-    } else { legLeft = legLeft || 120; th += Math.max(-0.006, Math.min(0.006, (want - th) * 0.08)); }
+    } else { legLeft = legLeft || 120; th += Math.max(-near4(0.006, 0.014), Math.min(near4(0.006, 0.014), (want - th) * 0.08)); }
     if (Math.abs(x) > 26500) th += Math.sign(x) * (Math.cos(th) > 0 ? 0.004 : -0.004);         // stay on the map
     pts.push([x, hy(s), z]); x += Math.cos(th) * STEP; z += Math.sin(th) * STEP; }
   for (let k = 0; k < 3; k++) for (let i = 1; i < pts.length - 1; i++) pts[i][1] = (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4;      // no kinks in the climbs
   return pts; })();
 export const route = ROUTE;
-export const journey = { name: 'Highland journey', stages: STAGES.map((s, i) => ({ at: Math.round(STARTS[i] * (ROUTE.length - 1) * STEP / TOTAL), name: s.name, note: s.note, water: s.wet ? (s.wet < 0 ? 'left' : 'right') : s.river ? (s.river > 0 ? 'river-right' : 'river-left') : '' })) };   // water: for the map
+export const journey = { name: SHORT ? 'Seven letters' : 'Highland journey', stages: STAGES.map((s, i) => ({ at: Math.round(STARTS[i] * (ROUTE.length - 1) * STEP / TOTAL), name: s.name, note: s.note, water: s.wet ? (s.wet < 0 ? 'left' : 'right') : s.river ? (s.river > 0 ? 'river-right' : 'river-left') : '' })) };   // water: for the map
 
 export default async function build(kit) {
   const { scene, camera, renderer, road } = kit, rand = kit.random(1979);
@@ -112,8 +124,9 @@ export default async function build(kit) {
     { amp: 520, rl: 170, rr: 120, wetL: 0, wetR: 0, shore: 0, lochW: 0, D2: 60, heath: 0.3, lush: 0.6, sand: 0, forest: 0.3 },      // the glen
     { amp: 170, rl: 0, rr: 45, wetL: 1, wetR: 0, shore: 30, lochW: 1e6, D2: 70, heath: 0.1, lush: 1, sand: 1, forest: 0 },          // the coast
     { amp: 150, rl: 0, rr: 30, wetL: 1, wetR: 0, shore: 6, lochW: 1e6, D2: 40, heath: 0, lush: 0.6, sand: 0.3, forest: 0 }];       // the harbour
+  const ZB = near4(1200, 280);
   const zp = sMine => { const t = sMine * TOTAL / MYLEN, i = stageOf(t), a = ZP[STAGES[i].zone], end = STARTS[i] + STAGES[i].len, st = STARTS[i];
-    let j = -1, w = 0; if (i < STAGES.length - 1 && t > end - 1200) { j = i + 1; w = ss(t, end - 1200, end + 1200); } else if (i > 0 && t < st + 1200) { j = i - 1; w = 1 - ss(t, st - 1200, st + 1200); }
+    let j = -1, w = 0; if (i < STAGES.length - 1 && t > end - ZB) { j = i + 1; w = ss(t, end - ZB, end + ZB); } else if (i > 0 && t < st + ZB) { j = i - 1; w = 1 - ss(t, st - ZB, st + ZB); }
     if (j < 0 || w <= 0) return a; const b = ZP[STAGES[j].zone], o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * w; return o; };
   // switchbacks: for each point, the points of the other legs within 220 m (by a grid of the route), so a search along the road finds them too
   const LEG = new Map(); { const C = 110, grid = new Map(), key = (x, z) => Math.floor(x / C) * 100003 + Math.floor(z / C);
@@ -154,7 +167,7 @@ export default async function build(kit) {
   const blur = (a, n, stride = 1, passes = 2) => { const t = new Float32Array(a.length); for (let p = 0; p < passes; p++) {
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) for (let c = 0; c < stride; c++) { let s = 0, w = 0; for (let k = -n; k <= n; k++) { const ii = clamp(i + k, 0, GW - 1); s += a[gi(ii, j) * stride + c]; w++; } t[gi(i, j) * stride + c] = s / w; }
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) for (let c = 0; c < stride; c++) { let s = 0, w = 0; for (let k = -n; k <= n; k++) { const jj = clamp(j + k, 0, GH - 1); s += t[gi(i, jj) * stride + c]; w++; } a[gi(i, j) * stride + c] = s / w; } } };
-  blur(gH, 1, 1, 2); blur(gZ, 2, 4, 1); blur(gA, 2, 1, 1);
+  blur(gH, near4(1, 2), 1, 2); blur(gZ, 2, 4, 1); blur(gA, 2, 1, 1);
   const bil = (a, x, z, stride = 1, c = 0) => { const fx = clamp((x - GX0) / G - 0.5, 0, GW - 1.001), fz = clamp((z - GZ0) / G - 0.5, 0, GH - 1.001), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
     const A = a[gi(i, j) * stride + c], B = a[gi(i + 1, j) * stride + c], C = a[gi(i, j + 1) * stride + c], D = a[gi(i + 1, j + 1) * stride + c]; return A + (B - A) * u + (C - A) * v + (A - B - C + D) * u * v; };
   const guessAt = (x, z) => { const i = clamp(Math.floor((x - GX0) / G), 0, GW - 1), j = clamp(Math.floor((z - GZ0) / G), 0, GH - 1); return { k: gIdx[gi(i, j)], d: gD[gi(i, j)] }; };
@@ -170,7 +183,7 @@ export default async function build(kit) {
     let near = sh.water ? n.y + sh.h + bump * (1 - ss(d, 12, q.shore + 40)) * ss(d, 12, 30) : lerp(idw(x, z, n.i) - 0.6, n.y - 0.6, sh.wet) + sh.h + bump * ss(d, 12, 40);
     if (STAGES[zoneAt(n.s)].river && n.side > 0) near = Math.min(near, lerp(near, n.y - 4.6, ss(d, 16, 23) * (1 - ss(d, 38, 48))));      // the river's channel in the glen
     const h = sh.water ? lerp(bed, near, ss(d, 12, 13)) : lerp(bed, near, ss(d, 12, q.D2));
-    return lerp(h, hFar(x, z), ss(d, 380, 820)); };
+    return SHORT ? lerp(h, hFar(x, z), sh.water ? ss(d, 200, 460) : ss(d, 90, 330)) : lerp(h, hFar(x, z), ss(d, 380, 820)); };      // (the short road bends so tightly that the nearest bit of road can jump from the loch to the hill: the smoothed land takes over sooner)
   const TAR = 3.0, VERGE = 5.8, BANK = 8.5;
   const vergeY = (roadY, d) => roadY - 0.03 - 0.92 * ss(d, TAR, BANK);
   // height of the ground under a point: the verge near the road, the built tiles (fast) further off, or worked out afresh
@@ -604,7 +617,7 @@ export default async function build(kit) {
     if (wallParts.length) { const w = new THREE.Mesh(mergeGeometries(wallParts), stoneMat); w.castShadow = w.receiveShadow = true; w.layers.set(NEAR); scene.add(w); out.push(w); }
     out.push(inst(copeGeo, copeMat, copes, { near: true }));
     // telegraph poles on the land side; each piece wires its own poles to the next one along
-    if (z === 0 || z === 4 || z === 5 || (z === 6 && s0 < FIN - 1500) || (z === 1 && s0 < STARTS[1] / K + 6000)) {
+    if (z === 0 || z === 4 || z === 5 || (z === 6 && s0 < FIN - 1500) || (z === 1 && s0 < STARTS[1] / K + near4(6000, 700))) {
       const ps = []; for (let j = Math.ceil(s0 / 55); j * 55 < s1 + 55; j++) { const s = j * 55 + (H32(j, 8) - 0.5) * 10, side = landSide(s), o = side * (VERGE + 2.6), p = place(s, o), y = groundY(p.x, p.z);
         if (y < 1) { ps.push(null); continue; } ps.push({ s, m: M4(p.x, y - 0.8, p.z, yaw() + Math.PI / 2, 1, 1, 1, (H32(j, 9) - 0.5) * 0.06) }); }
       out.push(inst(poleGeo, poleMat, ps.filter(p => p && p.s >= s0 && p.s < s1)));
@@ -613,7 +626,7 @@ export default async function build(kit) {
           for (let k2 = 0; k2 < 12; k2++) for (const t of [k2 / 12, (k2 + 1) / 12]) { const p = p0.clone().lerp(p1, t); p.y -= sag * 4 * t * (1 - t); wire.push(p.x, p.y, p.z); } } }
       if (wire.length) { const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3)); const l = new THREE.LineSegments(wg, wireMat); scene.add(l); out.push(l); } }
     // snow poles over the pass and the moor
-    if (z === 1 || z === 2) { const sp = []; for (let j = Math.ceil(s0 / 36); j * 36 < s1; j++) { if (z === 1 && j * 36 < (STARTS[1] + 5000) / K) continue;
+    if (z === 1 || z === 2) { const sp = []; for (let j = Math.ceil(s0 / 36); j * 36 < s1; j++) { if (z === 1 && j * 36 < (STARTS[1] + near4(5000, 250)) / K) continue;
         for (const side of [-1, 1]) { const p = place(j * 36, side * 4.7); sp.push({ m: M4(p.x, groundY(p.x, p.z) - 0.25, p.z, 0, 1, 1, 1, (H32(j, side + 20) - 0.5) * 0.08) }); } }
       out.push(inst(snowPole, snowPoleMat, sp, { near: true })); }
     // passing places, and a sign at the start of each stage
@@ -757,7 +770,7 @@ export default async function build(kit) {
   const villageLights = { material: { uniforms: { uOn: harbourGlow } } };      // (here: the lamps along the quay at Port Ròn)
   let lastLook = -1e9, eveMin = -1;
   const evening = st => {
-    const min = st.time / 60; if (Math.abs(min - eveMin) < 0.02) return; eveMin = min;
+    const min = SHORT ? clamp(st.s / FIN, 0, 1) * 52 : st.time / 60; if (Math.abs(min - eveMin) < 0.02) return; eveMin = min;
     const e = eveAt(min), el = e.elev * DEG, lel = Math.max(e.elev, 2.5) * DEG;
     SUN.set(AZ.x * Math.cos(el), Math.sin(el), AZ.y * Math.cos(el));
     lightDir.set(AZ.x * Math.cos(lel), Math.sin(lel), AZ.y * Math.cos(lel));      // (the light itself never comes from below the land)
@@ -846,7 +859,7 @@ export default async function build(kit) {
       if (river || (y > WATER + 0.5 && height(q.p.x + q.r.x * (o + 60) * sd, q.p.z + q.r.z * (o + 60) * sd) < y)) return { x, z, y, out: V(q.r.x * sd, 0, q.r.z * sd) }; } return null; };
   const moments = {
     deer: { can: () => true, start(st) {                                     // a stag and two hinds cross the road ahead, from the hill down to the shore
-      const q = ahead(st, Math.max(55, st.speed * 9.5) + rand() * 12), herd = [deerMesh(true), deerMesh(false), deerMesh(false)];
+      const q = ahead(st, SHORT ? Math.max(42, st.speed * 5.6) : Math.max(55, st.speed * 9.5) + rand() * 12), herd = [deerMesh(true), deerMesh(false), deerMesh(false)];
       herd.forEach((d, i) => { d.userData.lag = i * (0.35 + rand() * 0.3); d.userData.off = (i - 1) * 2.5 + (rand() - 0.5) * 2; d.scale.setScalar(0.95 + rand() * 0.1); scene.add(d); });
       return { t: 0, q: { p: q.p.clone(), r: q.r.clone(), t: q.t.clone() }, herd, step(dt) { this.t += dt; let alive = false;
         for (const d of this.herd) { const t = this.t - d.userData.lag, run = t < 2.2 ? t / 2.2 * 0.4 : t < 3.2 ? 0.4 + (t - 2.2) * 0.03 : 0.43 + (t - 3.2) / 2.8 * 0.57;       // trot in, stop on the road for a look, then bound away
@@ -886,9 +899,21 @@ export default async function build(kit) {
   const momentsStep = (st, dt) => {
     if (st.time < M.last - 5) { M.active.forEach(a => a.step(1e4)); M.active = []; M.done.clear(); M.next = st.time + (3 + rand() * 3) * 60; }      // a new ride
     M.last = st.time;
-    if (st.time > M.next) { const names = Object.keys(moments).filter(n => !M.done.has(n) && moments[n].can(st)); if (!names.length && M.done.size) M.done.clear();
+    if (!SHORT && st.time > M.next) {      // (with a story, the story says when)
+      const names = Object.keys(moments).filter(n => !M.done.has(n) && moments[n].can(st)); if (!names.length && M.done.size) M.done.clear();
       M.next = st.time + (names.length ? 4 + rand() * 5 : 1.5) * 60; if (names.length) startMoment(names[(rand() * names.length) | 0], st); }
-    M.active = M.active.filter(a => a.step(dt)); };
+    M.active = M.active.filter(a => a.step(dt)); ferryStep(st, dt); };
+  // the ferry comes in as you ride down to the harbour, lights on, and ties up near the end of the quay (short road only)
+  let ferryIn = null;
+  const ferryStep = (st, dt) => {
+    if (!SHORT) return; const left = FIN - st.s;
+    if (!ferryIn && left < 1000 && left > 0) { const q = { p: V(0, 0, 0), t: V(0, 0, 0), r: V(0, 0, 0) }; road.at(FIN - 45, q);
+      const end = q.p.clone().addScaledVector(q.r, -48), mid = end.clone().addScaledVector(q.r, -190).addScaledVector(q.t, 130), from = end.clone().addScaledVector(q.r, -560).addScaledVector(q.t, 620);
+      const b = boatMesh(); scene.add(b); ferryIn = { b, t: 0, path: new THREE.CatmullRomCurve3([from, mid, end]) }; }
+    if (!ferryIn) return; if (left > 1400) { scene.remove(ferryIn.b); ferryIn = null; return; }
+    ferryIn.t += dt; const u = clamp(Math.max(ferryIn.t / 130, 1 - left / 1000), 0, 1), k = ferryIn.k = Math.max(ferryIn.k || 0, 1 - (1 - u) ** 1.6), p = ferryIn.path.getPointAt(k), d = ferryIn.path.getTangentAt(Math.min(k, 0.97));
+    ferryIn.b.position.set(p.x, WATER + 0.15 + Math.sin(ferryIn.t * 0.7) * 0.1, p.z); ferryIn.b.rotation.y = Math.atan2(d.x, d.z); ferryIn.b.userData.lights(1); };
+  if (kit.onCue) kit.onCue(name => { const m = moments[name]; if (m && (name === 'geese' || m.can(kit.state))) { M.active.push(m.start(kit.state)); return true; } });      // (geese may come over before sunset if the story wants them)
   const aimAt = v => { const f = camera.getWorldDirection(V(0, 0, 0)), yaw = Math.atan2(f.x * v.z - f.z * v.x, f.x * v.x + f.z * v.z); return [-yaw / DEG, Math.atan2(v.y, Math.hypot(v.x, v.z)) / DEG]; };
   window.__loch = { moment: name => startMoment(name, kit.state), M,          // (for testing)
     aim: what => { if (what === 'antisun') return aimAt(V(-SUN.x, 0.25, -SUN.z)); const a = M.active.find(m => m[what]); const o = a && (a[what].position || a[what][0].position); return o ? aimAt(o.clone().sub(camera.position)) : null; } };

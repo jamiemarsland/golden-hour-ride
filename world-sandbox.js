@@ -26,7 +26,7 @@ addEventListener('error', e => say({ t: 'error', message: String(e.message || e.
 addEventListener('unhandledrejection', e => { const r = e.reason; say({ t: 'error', message: String(r && r.message || r) + where(r && r.stack) }); });
 const three = import('three');                     // started now, waited for when needed: the files may arrive first
 let THREE = null, files = {}, urls = {}, world = null, frame = null, renderFn = null, built = false;
-const each = [];
+const each = [], cues = [];
 const blob = (name, text) => URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
 // world.js may import its own other files with ./name.js: each is given its own blob address, written in before it loads
 const js = (name, seen = []) => {
@@ -52,6 +52,7 @@ addEventListener('message', async e => {
   }
   if (m.t === 'init') build(m);
   if (m.t === 'frame') frame = m;
+  if (m.t === 'cue') for (const fn of cues) { try { fn(m.name); } catch (e) {} }      // a story asks for a sight, by name
 });
 const pose = () => ({ p: new THREE.Vector3(), t: new THREE.Vector3(), r: new THREE.Vector3() });
 async function build(m) {
@@ -75,7 +76,7 @@ async function build(m) {
     file: fileUrl,
     texture: (name, o = {}) => { const u = fileUrl(name); if (!u) throw new Error('No file called ' + name + ' in the world folder'); const t = new THREE.TextureLoader().load(u);
       if (o.srgb !== false) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; if (o.repeat) t.repeat.set(...[].concat(o.repeat, o.repeat).slice(0, 2)); t.anisotropy = 8; return t; },
-    onFrame: fn => each.push(fn), setRender: fn => { renderFn = fn; },
+    onFrame: fn => each.push(fn), onCue: fn => cues.push(fn), setRender: fn => { renderFn = fn; },
     random: seed => { let a = (seed >>> 0) || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; },
     light: look => say({ t: 'look', look }) };
   if (typeof world.default !== 'function') throw new Error('world.js needs an "export default function" that builds the world');
@@ -159,6 +160,7 @@ export async function build({ THREE, scene, camera, renderer, files, onError, on
     init = { t: 'init', road: a, length: LEN, lane, fov: camera.fov, s: +start || 0 }; if (hello && !me.error) send({ ...init, road: a.slice(0) }); else me.busy = false; };
   me.step = (dt, lap, v, s, time, grade) => { camera.updateMatrixWorld(); camera.getWorldPosition(p); camera.getWorldQuaternion(q);
     send({ t: 'frame', p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], fov: camera.fov, s, lap, v, time, grade }); };
+  me.cue = name => send({ t: 'cue', name: String(name) });
   me.render = () => { renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(scene, camera); };
   me.resize = () => {};
   me.remove = () => box.remove();
