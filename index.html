@@ -5920,7 +5920,8 @@ function tick() {
   if (PASS) {
     const sv = (st.s - passW.view + LEN) % LEN;                                       // at the top, a look out over the lake
     if (GRAVEL ? sv > 14 && sv < 40 : sv > LEN - 45 && sv < LEN - 20) { if (!passW.looked && !gaze.held && !gaze.far && !STILL) { passW.looked = true; gaze.glance = -0.7; gaze.left = 4.5; } } else passW.looked = false;      // (on the Alpine Pass, just after the hut, out over the valley)
-    passW.step(dt, st.dist / LEN + (+QS.get('lap') || 0), STILL ? 0 : st.v, st.s, st.time, grade);
+    if (GRAVEL) passW.step(dt, st.dist / LEN + (+QS.get('lap') || 0), STILL ? 0 : st.v);      // (its fourth value means "seen from the air", which hides the grass and stones: never give it the place on the road)
+    else passW.step(dt, st.dist / LEN + (+QS.get('lap') || 0), STILL ? 0 : st.v, st.s, st.time, grade);
   }
   if (st0.seaN) st0.seaN.offset.set(uTime.value * 0.009, uTime.value * 0.016);      // the swell moves
   if (PASS) passW.render(); else composer.render();
