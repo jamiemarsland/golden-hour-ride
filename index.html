@@ -4787,6 +4787,14 @@ function stepSnow(dt, ac, t) {
   packed.pop += (10 + Math.random() * 16) * dt;
   for (; packed.pop >= 1; packed.pop--) grain(t + Math.random() * 0.05, 0.004 + Math.random() * 0.01, 'highpass', 1500 + Math.random() * 2500, 0.7, Math.random() < 0.1 ? 0.5 : 0.12, packed.fire);
 }
+// one crackle of a wood fire: a soft, woody tick that swells for a moment and dies away. (It used to start at full loudness and be
+// all treble, with snaps twelve times louder than anything around them: from the road that was a clicking, not a fire.)
+function crackle(t, out) {
+  const ac = audio.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), snap = Math.random() < 0.08, dur = snap ? 0.05 : 0.02 + Math.random() * 0.02;
+  s.buffer = audio.buf; f.type = 'bandpass'; f.frequency.value = snap ? 500 + Math.random() * 300 : 700 + Math.random() * 700; f.Q.value = 0.9;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(snap ? 0.13 : 0.06, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 1.8, dur + 0.01);
+}
 function stepXmas(dt) {
   const ac = audio.ac, t = ac.currentTime, x = xmas;
   // snow under the tyres: many small soft crunches, more of them the faster you go
@@ -4804,7 +4812,7 @@ function stepXmas(dt) {
     const e = camera.matrixWorld.elements, dx = cx - camera.position.x, dz = cz - camera.position.z;
     x.house.p.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.9, (e[0] * dx + e[2] * dz) / (dist || 1))), t, 0.2);
     x.pop += (8 + Math.random() * 14) * dt;                // the fire: small crackles, and now and then a bigger snap
-    for (; x.pop >= 1; x.pop--) grain(t + Math.random() * 0.05, 0.004 + Math.random() * 0.01, 'highpass', 1500 + Math.random() * 2500, 0.7, Math.random() < 0.1 ? 0.5 : 0.12, x.house.g);
+    for (; x.pop >= 1; x.pop--) crackle(t + Math.random() * 0.05, x.house.g);
     const b = x.box;
     if (!b.on) { b.on = true; b.i = 0; b.t = t + 0.3; }
     while (b.t < t + 0.25) {
