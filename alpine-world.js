@@ -1,5 +1,5 @@
 // The Alpine Pass: a gravel loop over a mountain in October, at first light. Along a valley still in shade, up eight numbered hairpins
-// into the sun, over the top where the first snow lies, and down through golden larches to the chalets.
+// into the sun, over the top where the first snow lies, and down the open mountainside to the chalets.
 // alpine.html rides it by itself; the game can ride it too: both call build(), place the camera, then step() and render().
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -10,9 +10,12 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // build({ winter: true }) is the same pass on a winter evening: deep snow, blue dusk, lamps, and a village by the start (alpine-village.js).
-// build({ fine: true }) is a test (?theme=alpine-pass&fine): the hill above the last bends is carved much finer by tools/carve-hill.py, and has scree, rock, stones and scrub on it.
-export async function build({ scene, camera, renderer, winter = false, fine = false }) {
-const WINTER = winter, FINE = fine && !winter ? await (async () => {
+// build({ fine: true }): the hill above the last bends is carved much finer by tools/carve-hill.py, and has scree, rock, stones and scrub on it.
+export async function build({ scene, camera, renderer, winter = false, fine = false, open = false }) {
+// build({ open: true }) is how the autumn ride is now, above the treeline, and always has the finer hill (?theme=alpine-pass&woods is how it was before). No tree stands near the track; there are
+// boulders instead, and the woods are only seen far below, in the mist.
+const OPEN = open && !winter;
+const WINTER = winter, FINE = (fine || open) && !winter ? await (async () => {
   const at = f => new URL('assets/fine/' + f, import.meta.url).href, [info, buf, img] = await Promise.all([fetch(at('hill.json')).then(r => r.json()), fetch(at('hill.bin')).then(r => r.arrayBuffer()), new THREE.ImageLoader().loadAsync(at('hill-cover.jpg'))]);
   const a = new Uint16Array(buf), [nx, nz] = info.n, C = 768, cv = document.createElement('canvas'); cv.width = cv.height = C; const x2 = cv.getContext('2d', { willReadFrequently: true }); x2.drawImage(img, 0, 0, C, C); const cov = x2.getImageData(0, 0, C, C).data;
   const ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, S = info.size[0];
@@ -554,11 +557,11 @@ const trees = (() => {
   // where they grow: woods on the lower slopes, thinning with height, larches more towards the top, and open ground between the bends
   seed = 77; const all = [], add = (x, y, z, s, lar) => { const ks = kinds.filter(k => !!k.larch === (lar && !WINTER)), k = ks[rnd() * ks.length | 0]; if (WINTER && (inVillage(x, z) || CLEAR.some(([a, b]) => Math.hypot(x - a, z - b) < 10.5))) return; const m = new THREE.Matrix4().compose(new V3(x, y - 0.25, z), new THREE.Quaternion().setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.05, rnd() * 6.283, (rnd() - 0.5) * 0.05)), new V3(s, s * (0.9 + rnd() * 0.25), s)), v = 0.78 + rnd() * 0.4;
     k.set.push({ x, y, z, m: m.elements, c: lar ? [v * (0.95 + rnd() * 0.1), v * (0.9 + rnd() * 0.16), v * 0.9] : [v * (0.95 + rnd() * 0.15), v, v * 0.95] }); all.push(1); };
-  for (let n = 0, c = 0; n < 300000 && c < 9000; n++) { const x = FX[0] + 5 + rnd() * (FX[1] - FX[0] - 10), z = FZ[0] + 5 + rnd() * (FZ[1] - FZ[0] - 10), d = roadD(x, z); if (d < 5.5 || d > 130 || [[596, 284]].some(([a, b]) => Math.hypot(x - a, z - b) < 14)) continue; const y = H(x, z), inside = Math.abs(x - 10) < 128 && z < 160;
+  if (!OPEN) for (let n = 0, c = 0; n < 300000 && c < 9000; n++) { const x = FX[0] + 5 + rnd() * (FX[1] - FX[0] - 10), z = FZ[0] + 5 + rnd() * (FZ[1] - FZ[0] - 10), d = roadD(x, z); if (d < 5.5 || d > 130 || [[596, 284]].some(([a, b]) => Math.hypot(x - a, z - b) < 14)) continue; const y = H(x, z), inside = Math.abs(x - 10) < 128 && z < 160;
     const grove = fbm(x / 38 + 9, z / 38 + 2, 3), low = 1 - sstep(105, 225, y), p = (inside ? 0.05 + 0.3 * sstep(0.5, 0.62, grove) : 0.15 + 0.85 * sstep(0.4, 0.56, grove)) * low * (z > 225 ? 0.35 : 1) * (d < 9 ? 0.35 : 1); if (rnd() > p || slopeAt(x, z) > 1.0) continue;
     c++; add(x, y, z, (0.5 + rnd() * 0.62) * mix(1, 0.62, sstep(100, 215, y)), fbm(x / 55 + 30, z / 55, 3) + sstep(20, 150, y) * 0.16 > 0.57); }
-  for (let n = 0, c = 0; n < 160000 && c < 17000; n++) { const x = -1900 + rnd() * 4700, z = -560 + rnd() * 1960, d = roadD(x, z); if (d < 130) continue; const y = H(x, z); if (y > 235) continue;
-    const grove = fbm(x / 110 + 9, z / 110 + 2, 4), p = (z > 240 ? sstep(0.5, 0.58, grove) * 0.9 + sstep(800, 1000, z) : sstep(0.34, 0.48, grove)) * (1 - sstep(120, 230, y)); if (rnd() > p) continue; c++; add(x, y, z, 0.6 + rnd() * 0.55, fbm(x / 70 + 30, z / 70, 3) + sstep(20, 200, y) * 0.14 > 0.58); }
+  for (let n = 0, c = 0; n < (OPEN ? 260000 : 160000) && c < 17000; n++) { const x = -1900 + rnd() * 4700, z = -560 + rnd() * 1960, d = roadD(x, z); if (d < 130) continue; const y = H(x, z); if (y > 235) continue;
+    const grove = fbm(x / 110 + 9, z / 110 + 2, 4), p = (z > 240 ? sstep(0.5, 0.58, grove) * 0.9 + sstep(800, 1000, z) : sstep(0.34, 0.48, grove)) * (1 - sstep(OPEN ? 8 : 120, OPEN ? 30 : 230, y)); if (rnd() > p) continue; c++; add(x, y, z, 0.6 + rnd() * 0.55, fbm(x / 70 + 30, z / 70, 3) + sstep(20, 200, y) * 0.14 > 0.58); }
   const mk = (geo, mat, n, cast) => { const im = new THREE.InstancedMesh(geo, mat, n); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = cast; im.receiveShadow = cast; im.frustumCulled = false; scene.add(im); return im; };
   for (const k of kinds) { const n = k.set.length, a = Math.min(n, 260), b = Math.min(n, 1300); k.im = [[mk(k.hi[0], k.mat, a, true), mk(k.hi[1], k.bark, a, true)], [mk(k.lo[0], k.mat, b, true), mk(k.lo[1], k.bark, b, true)], [mk(k.far[0], k.far[1], n, false)]]; }
   const was = new V3(1e9, 0, 0), saw = new V3();
@@ -605,27 +608,30 @@ const grass = WINTER ? { step() {} } : (() => {
   // boulders that have come down the hill
   const rg = new THREE.IcosahedronGeometry(1, 4), rp = rg.attributes.position; for (let i = 0; i < rp.count; i++) { const v = new V3().fromBufferAttribute(rp, i), k = 0.62 + 0.55 * vnoise(v.x * 1.7 + 5, v.z * 1.7 + v.y * 2.3 + 9) + 0.2 * Math.abs(vnoise(v.x * 4 + 5, v.z * 4 + v.y * 5 + 9) - 0.5); rp.setXYZ(i, v.x * k, v.y * k * 0.75, v.z * k); } rg.computeVertexNormals();
   const rockMat = new THREE.MeshStandardMaterial({ map: T.rock, roughness: 0.95 }); rockMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.4, .4, .2))), diffuseColor.rgb, .4) * 1.1;'); };
-  const rocks = new THREE.InstancedMesh(rg, rockMat, 2200); n = 0; for (let k = 0; k < 24000 && n < 2200; k++) { const [x, z] = spot(4.5, 45), s = 0.18 + rnd() ** 4 * 2.4; if (roadD(x, z) < 3.8 + s || z > 190 || H(x, z) < 40 + rnd() * 160 || (FINE && FINE.inside(x, z))) continue; rocks.setMatrixAt(n++, m4.compose(new V3(x, H(x, z) - s * 0.25, z), q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())), new V3(s, s, s))); }
+  const rocks = new THREE.InstancedMesh(rg, rockMat, 2200); n = 0; for (let k = 0; k < 24000 && n < 2200; k++) { const [x, z] = spot(4.5, 45), s = 0.18 + rnd() ** 4 * 2.4; if (roadD(x, z) < 3.8 + s || z > 190 || H(x, z) < 40 + rnd() * 160 || OPEN || (FINE && FINE.inside(x, z))) continue; rocks.setMatrixAt(n++, m4.compose(new V3(x, H(x, z) - s * 0.25, z), q.setFromEuler(new THREE.Euler(rnd(), rnd() * 6, rnd())), new V3(s, s, s))); }
   rocks.count = n; rocks.castShadow = rocks.receiveShadow = true; rocks.frustumCulled = false; scene.add(rocks);
   return { step(cam, ahead, above) { U.uC.value.copy(cam).addScaledVector(ahead, 0); for (const m of meshes) m.visible = !above; for (const p of parts) p.visible = !above && p.userData.c.distanceToSquared(cam) < 3600; } };
 })();
 
 /* ---------- the test hill's stones and scrub: scanned rocks, thickest on the scree, and low wiry bushes on the turf between ---------- */
 const litter = !FINE ? { step() {} } : await (async () => {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), gl = new GLTFLoader(), [near, far, bush] = await Promise.all(['stones.glb', 'stones-far.glb', 'scrub.glb'].map(f => gl.loadAsync(FINE.at(f))));
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), gl = new GLTFLoader(), [near, far, bush] = await Promise.all(['stones.glb', 'stones-far.glb', ...(OPEN ? [] : ['scrub.glb'])].map(f => gl.loadAsync(FINE.at(f))));
   const meshes = g => { const o = []; g.scene.updateMatrixWorld(true); for (const n of g.scene.children) { const L = []; n.traverse(m => { if (m.isMesh) L.push(m); }); if (L.length) o.push(L); } return o; };
-  const nearK = meshes(near), farK = meshes(far), bushK = meshes(bush), S = [], B = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(), up = new V3(0, 1, 0), nn = new V3(); seed = 909;
+  const nearK = meshes(near), farK = meshes(far), bushK = bush ? meshes(bush) : [], S = [], B = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(), up = new V3(0, 1, 0), nn = new V3(); seed = 909;
   const rockLook = m => { m = m.clone(); m.roughness = 1; m.metalness = 0; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.35, .45, .2))), diffuseColor.rgb, .45) * 1.55;'); }; return m; };
   const foot = (x, z) => H(x, z) + 0.38 * sstep(FLAT + 0.4, FLAT - 0.4, roadD(x, z));                 // (beside the track the turf lies on the track's own edge, a little above the hill)
   const lean = (x, z, k) => { nn.set(H(x - 1, z) - H(x + 1, z), 2, H(x, z - 1) - H(x, z + 1)).normalize().lerp(up, 1 - k).normalize(); return q2.setFromUnitVectors(up, nn); };
   // stones: a few great blocks, many small ones. They gather where the scree lies, below the crags, and where the hill meets the track
-  const from = 1350, to = 4350;
-  for (let n = 0; n < 420000 && S.length < 26000; n++) { const f = frameAt(from + rnd() * (to - from)), sd = rnd() < 0.5 ? -1 : 1, d = 2.3 + rnd() ** 2.2 * 85, x = f.p.x + f.r.x * d * sd, z = f.p.z + f.r.z * d * sd; if (!FINE.inside(x, z)) continue; const rd = roadD(x, z), [ro, sc, ru] = FINE.cover(x, z);
-    const verge = sstep(9, 3, rd) * 0.42, p = Math.min(1, sc * 0.9 + ru * 0.12 + ro * 0.1 + verge + 0.05), clus = sstep(0.36, 0.62, fbm(x / 5 + 7, z / 5, 2)); if (rnd() > p * (0.25 + clus)) continue;
+  const from = OPEN ? 0 : 1350, to = OPEN ? R.LEN : 4350, many = OPEN ? 2.4 : 1;
+  // away from the carved hill nothing has been worked out about the ground, so stones lie in drifts, more of them higher up and on steeper ground
+  const cover = (x, z) => { if (FINE.inside(x, z)) return FINE.cover(x, z); const y = H(x, z), sl = slopeAt(x, z); return [sstep(0.8, 1.15, sl), sstep(0.5, 0.64, fbm(x / 28 + 70, z / 28 + 12, 3)) * sstep(20, 100, y) * (0.45 + 0.55 * sstep(0.25, 0.6, sl)), 0]; };
+  const skip = (x, z, d) => !FINE.inside(x, z) && (!OPEN || (z > 190 && d > 14));
+  for (let n = 0; n < 420000 * many && S.length < 26000 * many; n++) { const f = frameAt(from + rnd() * (to - from)), sd = rnd() < 0.5 ? -1 : 1, d = 2.3 + rnd() ** 2.2 * 85, x = f.p.x + f.r.x * d * sd, z = f.p.z + f.r.z * d * sd; if (skip(x, z, d)) continue; const rd = roadD(x, z), [ro, sc, ru] = cover(x, z);
+    const verge = sstep(9, 3, rd) * 0.42 * (OPEN ? mix(0.3, 1, sstep(12, 60, H(x, z))) : 1), p = Math.min(1, sc * 0.9 + ru * 0.12 + ro * 0.1 + verge + 0.05), clus = sstep(0.36, 0.62, fbm(x / 5 + 7, z / 5, 2)); if (rnd() > p * (0.25 + clus)) continue;
     let s = 0.05 + 0.1 * rnd() + rnd() ** 7 * 1.0 + (rnd() < 0.02 && rd > 8 ? 0.6 + rnd() ** 2 * 2.4 : 0); s = Math.min(s, Math.max(0.045, (rd - 2.3) * 0.36)); if (rd < 2.4 + s * 0.9) continue;
     const l = 0.72 + rnd() * 0.5, w = 0.95 + rnd() * 0.12; m4.compose(new V3(x, foot(x, z) - s * (0.08 + 0.14 * rnd()), z), lean(x, z, 0.8).clone().multiply(q.setFromEuler(e.set((rnd() - 0.5) * 0.9, rnd() * 6.283, (rnd() - 0.5) * 0.9))), new V3(s * (0.8 + rnd() * 0.5), s * (0.75 + rnd() * 0.5), s * (0.8 + rnd() * 0.5)));
     S.push({ x, y: H(x, z), z, s, k: rnd() * nearK.length | 0, m: m4.elements.slice(), c: [l * w, l, l / w] }); }
-  for (let n = 0; n < 160000 && B.length < 5200; n++) { const f = frameAt(from + rnd() * (to - from)), sd = rnd() < 0.5 ? -1 : 1, d = 3.2 + rnd() ** 2 * 50, x = f.p.x + f.r.x * d * sd, z = f.p.z + f.r.z * d * sd; if (!FINE.inside(x, z) || roadD(x, z) < 3.3) continue; const [ro, sc] = FINE.cover(x, z), y = H(x, z);
+  for (let n = 0; !OPEN && n < 160000 && B.length < 5200; n++) { const f = frameAt(from + rnd() * (to - from)), sd = rnd() < 0.5 ? -1 : 1, d = 3.2 + rnd() ** 2 * 50, x = f.p.x + f.r.x * d * sd, z = f.p.z + f.r.z * d * sd; if (skip(x, z, d) || roadD(x, z) < 3.3) continue; const [ro, sc] = cover(x, z), y = H(x, z);
     if (rnd() > sstep(0.4, 0.56, fbm(x / 11 + 31, z / 11 + 4, 3)) * (1 - sc) * (1 - ro * 0.7) * (1 - 0.6 * sstep(230, 290, y))) continue; const s = 0.95 + rnd() * 1.15, l = 0.7 + rnd() * 0.5; m4.compose(new V3(x, foot(x, z) - 0.05, z), lean(x, z, 0.5).clone().multiply(q.setFromEuler(e.set(0, rnd() * 6.283, 0))), new V3(s * 1.5, s, s * 1.5)); const red = rnd() < 0.45;
     B.push({ x, y, z, s: 1, k: rnd() * bushK.length | 0, m: m4.elements.slice(), c: red ? [l * 1.5, l * 0.72, l * 0.4] : [l * 1.05, l * 1.1, l * 0.6] }); }
   const mk = (parts, look, n, cast) => parts.map(p => { const im = new THREE.InstancedMesh(p.geometry, look(p.material), n); im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; });
@@ -778,7 +784,7 @@ function step(dt, lap = 0, speed = 0, above = false) {
   sunV.value.copy(SUN).transformDirection(camera.matrixWorldInverse); sunAmt.value = WINTER ? 0 : lit;
   sunScr.copy(camera.position).addScaledVector(SUN, 5000).project(camera); const on = sunScr.z < 1 ? sstep(1.4, 0.9, Math.max(Math.abs(sunScr.x), Math.abs(sunScr.y))) : 0, A = atmos.uniforms, E = lens.uniforms;
   A.uSunUV.value.set(sunScr.x * 0.5 + 0.5, sunScr.y * 0.5 + 0.5); E.uSunUV.value.copy(A.uSunUV.value); A.uSunOn.value = E.uSunOn.value = WINTER ? 0 : on;
-  A.uInvProj.value.copy(camera.projectionMatrixInverse); A.uCamWorld.value.copy(camera.matrixWorld); A.uCamY.value = camera.position.y; A.uMist.value = above ? 0.12 : 1; A.uNear.value = camera.near; A.uFar.value = camera.far;
+  A.uInvProj.value.copy(camera.projectionMatrixInverse); A.uCamWorld.value.copy(camera.matrixWorld); A.uCamY.value = camera.position.y; A.uMist.value = above ? 0.12 : OPEN ? 1.7 : 1; A.uNear.value = camera.near; A.uFar.value = camera.far;
   E.uTime.value = performance.now() / 1000; E.uSpeed.value = above ? 0 : speed;
   sky.position.copy(camera.position); trees.sort(camera.position, look, above); grass.step(camera.position, look, above); litter.step(camera.position, above);
 }

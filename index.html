@@ -806,7 +806,7 @@ const journeyFiles = JOURNEY || CHALLENGE ? await (async () => { const base = JO
   return files; })() : null;
 const worldErr = [], worldErrSay = t => { worldErr.push(t); if (window.worldErr) window.worldErr(t); };
 const passW = INWORLD ? await (await import('./world-sandbox.js?v=4')).build({ THREE, scene, camera, renderer, files: USERW ? myWorld.files : journeyFiles, onError: worldErrSay, onLook: l => { if (window.worldLook) window.worldLook(l); } })
-  : PASS ? await (await import(GRAVEL ? './alpine-world.js?v=9' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING, fine: ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('fine') }) : null;
+  : PASS ? await (await import(GRAVEL ? './alpine-world.js?v=11' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING, open: !new URLSearchParams(location.search).has('woods') }) : null;
 if (PASS) addEventListener('resize', () => passW.resize());
 
 /* ---------- the road line ---------- */
@@ -4837,7 +4837,7 @@ const sndBuf = name => snd.bufs[name] ||= fetch(`assets/sound/${name}.mp3`).then
 // where each sound lives: [file, how far round the course (0 to 1), which side (+1 right, -1 left), metres off the road, how far it carries, how loud]
 const WORLD = XMAS || SEASON || ALPINE || PORT ? { bed: null, at: [] }
   : EVENING ? { bed: ['season-winter', 0.3], at: [['stream', 0.979, -1, 9, 110, 0.5], ['stream', 0.008, -1, 4, 70, 0.45], ['church', 0.9916, -1, 44, 560, 0.75]] }      // a still, cold evening: the stream through the village and the bell above it
-  : GRAVEL ? { bed: ['pines', 0.3], at: [['cowbells', 0.045, -1, 60, 330, 0.7], ['church', 0.993, -1, 34, 480, 0.6], ['birds', 0.13, 1, 30, 260, 0.4], ['cowbells', 0.4, -1, 80, 300, 0.45], ['birds', 0.78, 1, 30, 300, 0.35]] }      // cows in the valley and up on the high pasture, the chapel bell at the start, birds in the woods
+  : GRAVEL ? { bed: ['pines', EVENING ? 0.3 : 0.14], at: [['cowbells', 0.045, -1, 60, 330, 0.7], ['church', 0.993, -1, 34, 480, 0.6], ['birds', 0.13, 1, 30, 260, 0.4], ['cowbells', 0.4, -1, 80, 300, 0.45], ['birds', 0.78, 1, 30, 300, 0.35]] }      // cows in the valley and up on the high pasture, the chapel bell at the start, birds in the woods
   : INWORLD ? ({ birds: { bed: ['birds', 0.5], at: [] }, pines: { bed: ['pines', 0.35], at: [] }, sea: { bed: ['sea', 1], at: [] }, winter: { bed: ['season-winter', 0.3], at: [] }, none: { bed: null, at: [] } })[(passW.look && passW.look.sounds) || 'birds']
   : PASS ? { bed: ['pines', 0.35], at: [['stream', 0.02, -1, 14, 120, 0.45], ['birds', 0.25, 1, 30, 220, 0.4]] }      // wind in the pines; water by the boathouse; birds on the climb
   : COAST ? { bed: ['sea', 1], at: [] }      // a recording of surf on rocks, heard from the clifftop
@@ -5491,7 +5491,7 @@ const SCENE_PLAN = SEASON ? [['golden', 1e9]] : ALPINE ? [['alpine', 260], ['sno
   const xmasOn = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
   const NEW = [
     { id: 'alpine-winter', p: 'alpine-winter', name: 'Alpine Pass, winter evening', text: 'The same climb under snow at dusk. A lamplit village, lanterns up every bend, and a fire burning at the top.', go: '?theme=alpine-winter', here: EVENING },
-    { id: 'alpine-pass', p: 'alpine-pass', name: 'Alpine Pass', text: 'A gravel track over a mountain at sunrise. Eight hairpins, first snow at the top, golden larches on the way down.', go: '?theme=alpine-pass', here: GRAVEL && !EVENING },
+    { id: 'alpine-pass', p: 'alpine-pass', name: 'Alpine Pass', text: 'A gravel track over a mountain at sunrise. Eight hairpins, first snow at the top, and nothing between you and the big peak.', go: '?theme=alpine-pass', here: GRAVEL && !EVENING },
     { id: 'lakeside', p: 'lakeside', name: 'Lakeside Pass', text: 'A lake road and a mountain pass in autumn. Each lap the evening goes on.', go: '?theme=lakeside', here: LAKESIDE },
     { id: 'coast', p: 'coast', name: 'Atlantic Coast', text: 'A clifftop road at dusk with a storm coming in off the sea.', go: '?theme=coast', here: COAST },
     { id: 'seasons', p: 'seasons', name: 'The Four Seasons', text: 'A country lane through the year. Each lap is one season.', go: '?season=autumn', here: YEARLANE },

@@ -1,0 +1,2 @@
+The stones, scrub, rock, scree and earth are from scans on Poly Haven, https://polyhaven.com, CC0 (public domain).
+The hill itself (hill.bin, hill.json, hill-shape.jpg, hill-cover.jpg) is made by tools/carve-hill.py.
