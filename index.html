@@ -806,7 +806,7 @@ const journeyFiles = JOURNEY || CHALLENGE ? await (async () => { const base = JO
   return files; })() : null;
 const worldErr = [], worldErrSay = t => { worldErr.push(t); if (window.worldErr) window.worldErr(t); };
 const passW = INWORLD ? await (await import('./world-sandbox.js?v=4')).build({ THREE, scene, camera, renderer, files: USERW ? myWorld.files : journeyFiles, onError: worldErrSay, onLook: l => { if (window.worldLook) window.worldLook(l); } })
-  : PASS ? await (await import(GRAVEL ? './alpine-world.js?v=6' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING }) : null;
+  : PASS ? await (await import(GRAVEL ? './alpine-world.js?v=9' : './lakeside-world.js?v=1')).build({ scene, camera, renderer, winter: EVENING, fine: ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('fine') }) : null;
 if (PASS) addEventListener('resize', () => passW.resize());
 
 /* ---------- the road line ---------- */

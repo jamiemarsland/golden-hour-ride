@@ -25,6 +25,7 @@ cp workouts.js together.js dist/                                           # the
 cp world-sandbox.js my-worlds.js dist/ && cp -R world-kit journeys challenges story dist/            # your own worlds: the sandbox, the store, and the kit for making one
 cp alpine-world.js alpine-village.js dist/ && cp assets/alp.bin dist/assets/                 # and for the Alpine Pass (?theme=alpine-pass), with its carved mountain, and its village on the winter evening (?theme=alpine-winter)
 cp remote/server/index.ts dist/server/
+cp -R assets/alpine-fir dist/assets/                                       # the spruces and larches of the Alpine Pass
 # the ride, with the gear shifter's laptop script added just before </body>
 sed 's|</body>|<script src="remote-laptop.js"></script>\n</body>|' index.html > dist/index.html
 grep -q 'remote-laptop.js' dist/index.html

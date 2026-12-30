@@ -1,0 +1,8 @@
+import fs from 'fs'; import {prim} from './load.mjs'; const J=JSON.parse(fs.readFileSync('boughs.json'));
+const pick={0:[19,2,42,13,28,69,59],1:[30,20,9,29,16]}; const meta=[]; const ab=f=>{const b=fs.readFileSync(f);return new Int32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))};
+for(const m of [0,1]){const t=prim(m,/twig/),b=prim(m,/fir_tree_01_bark/),tg=ab(`t${m}-tg.bin`),tc=ab(`t${m}-tc.bin`),bg=ab(`t${m}-bg.bin`);
+ for(const k of pick[m]){const o=J.trees[m].list.find(o=>o.k===k),X=o.e.map((v,i)=>v-o.s[i]),l=Math.hypot(...X);X.forEach((v,i)=>X[i]=v/l);let Y=[0,1,0].map((v,i)=>v-X[1]*X[i]);const ly=Math.hypot(...Y);Y=Y.map(v=>v/ly);const Z=[X[1]*Y[2]-X[2]*Y[1],X[2]*Y[0]-X[0]*Y[2],X[0]*Y[1]-X[1]*Y[0]];
+  const cut=(g,own)=>{const map=new Map(),V=[],I=[];for(let i=0;i<g.I.length;i+=3){if(own(g.I[i])!==k)continue;for(let q=0;q<3;q++){const a=g.I[i+q];let n=map.get(a);if(n===undefined){n=map.size;map.set(a,n);const p=[0,1,2].map(d=>g.P[a*3+d]-o.s[d]),nn=[0,1,2].map(d=>g.N[a*3+d]),d3=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2];V.push(d3(p,X),d3(p,Y),d3(p,Z),d3(nn,X),d3(nn,Y),d3(nn,Z),g.U[a*2],g.U[a*2+1])}I.push(n)}}return{V:new Float32Array(V),I:new Uint32Array(I)}};
+  const T=cut(t,a=>tg[tc[a]]),B=cut(b,a=>bg[a]),n=meta.length;fs.writeFileSync(`b${n}.bin`,Buffer.concat([T.V,T.I,B.V,B.I].map(a=>Buffer.from(a.buffer))));
+  meta.push({m,k,len:o.len,tv:T.V.length,ti:T.I.length,bv:B.V.length,bi:B.I.length,elev:Math.asin(X[1])});}}
+fs.writeFileSync('meta.json',JSON.stringify(meta));console.log(meta.map(x=>`${x.m}/${x.k} len${x.len.toFixed(1)} tris${x.ti/3} elev${(x.elev*57).toFixed(0)}`).join('\n'));
